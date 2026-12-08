@@ -1,9 +1,10 @@
-// Saves in-app notifications inside the caller's transaction, so they commit with the change.
-// ponytail: rows only for now; Phase 8 adds the FCM push after commit.
+// The one notification service (section 8): save the alert inside the caller's transaction, so it commits
+// with the change, then push it to the user's phones once the transaction has committed.
 const { User, Notification } = require('../../models');
 const ApiError = require('../../utils/ApiError');
 const { order, pageOptions, listResult } = require('../../utils/list');
 const serialize = require('../../utils/serialize');
+const push = require('./push');
 const { ROLES, ACCOUNT_STATUS } = require('../../utils/constants');
 
 // to: one user id or an array. data.screen tells the app which screen to open.
@@ -11,7 +12,9 @@ async function notify(to, { type, title, body = '', data = {} }, transaction) {
   if (!transaction) throw new Error('notify must run inside the caller transaction');
   const ids = [...new Set([].concat(to).filter(Boolean))];
   if (!ids.length) return [];
-  return Notification.bulkCreate(ids.map((userId) => ({ userId, type, title, body, data })), { transaction });
+  const rows = await Notification.bulkCreate(ids.map((userId) => ({ userId, type, title, body, data })), { transaction });
+  push.afterCommit(transaction, rows);
+  return rows;
 }
 
 async function notifyAdmins(message, transaction) {
