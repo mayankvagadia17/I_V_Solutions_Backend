@@ -15,7 +15,10 @@
     "wallet:reconcile": "node scripts/reconcile-wallet.js",
     "db:seed:undo": "sequelize-cli db:seed:undo:all",
     "postman": "node scripts/generate-postman.js",
-    "admin:create": "node scripts/create-admin.js"
+    "admin:create": "node scripts/admin.js create",
+    "admin:reset": "node scripts/admin.js reset",
+    "admin:deactivate": "node scripts/admin.js deactivate",
+    "admin:activate": "node scripts/admin.js activate"
   },
   "keywords": [],
   "author": "",

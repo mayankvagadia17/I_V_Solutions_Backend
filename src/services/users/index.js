@@ -35,7 +35,7 @@ async function resetPassword(userId, tempPassword, ctx) {
   return sequelize.transaction(async (transaction) => {
     const user = await User.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
     if (!user) throw new ApiError(404, 'NOT_FOUND', 'User not found');
-    if (user.role === ROLES.ADMIN) throw new ApiError(403, 'FORBIDDEN', 'Admin passwords cannot be reset here');
+    if (user.role === ROLES.ADMIN) throw new ApiError(403, 'FORBIDDEN', 'Admin passwords are reset on the server: npm run admin:reset');
 
     const pick = (u) => ({ mustChangePassword: u.mustChangePassword, tokenVersion: u.tokenVersion, lockedUntil: u.lockedUntil });
     const before = pick(user);
