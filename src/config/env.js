@@ -1,0 +1,41 @@
+const path = require('path');
+const Joi = require('joi');
+
+require('dotenv').config({ path: path.resolve(__dirname, '../../.env'), quiet: true });
+
+const schema = Joi.object({
+  NODE_ENV: Joi.string().valid('development', 'test', 'production').default('development'),
+  PORT: Joi.number().port().default(3000),
+  DATABASE_URL: Joi.string().uri({ scheme: ['postgres', 'postgresql'] }).required(),
+  JWT_SECRET: Joi.string().min(32).required(),
+  JWT_EXPIRES_IN: Joi.string().default('7d'),
+  FIREBASE_SERVICE_ACCOUNT_PATH: Joi.string().allow('').default(''),
+  UPLOAD_DIR: Joi.string().default('uploads'),
+  STORAGE_DRIVER: Joi.string().valid('local').default('local'), // TODO: add 's3'
+  // Comma-separated browser origins allowed by CORS. Mobile apps send no Origin and are always allowed.
+  CORS_ORIGINS: Joi.string().allow('').default(''),
+  // Number of proxies in front of the app (0 = none). Needed for correct client IPs in rate limits.
+  TRUST_PROXY: Joi.number().integer().min(0).default(0),
+  // bcrypt cost. 12 in every real environment; tests may lower it for speed.
+  BCRYPT_COST: Joi.number()
+    .integer()
+    .max(15)
+    .default(12)
+    .when('NODE_ENV', { is: 'test', then: Joi.number().min(4), otherwise: Joi.number().min(12) }),
+  SIGNIN_RATE_LIMIT: Joi.number().integer().min(1).default(10), // per IP per 15 minutes
+  API_RATE_LIMIT: Joi.number().integer().min(1).default(300), // per IP per minute
+}).unknown(true);
+
+const { value, error } = schema.validate(process.env, { abortEarly: false });
+
+if (error) {
+  // Fail fast: the app cannot run with a broken config.
+  console.error(`Invalid environment configuration:\n  - ${error.details.map((d) => d.message).join('\n  - ')}`);
+  console.error('Copy .env.example to .env and fill in the values.');
+  process.exit(1);
+}
+
+module.exports = Object.freeze({
+  ...value,
+  corsOrigins: value.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean),
+});
