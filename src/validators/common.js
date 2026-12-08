@@ -36,7 +36,7 @@ const percent = Joi.number().min(0).max(100).custom(twoDecimals);
 // Shared list query: page, pageSize (max 100), a whitelisted sort ("name" or "-name"), plus per-endpoint filters.
 const listQuery = (sortFields, filters = {}, defaultSort = '-createdAt') =>
   Joi.object({
-    page: Joi.number().integer().min(1).default(1),
+    page: Joi.number().integer().min(1).max(10000).default(1), // bounds the OFFSET a request can force
     pageSize: Joi.number().integer().min(1).max(100).default(20),
     sort: Joi.string()
       .valid(...sortFields.flatMap((f) => [f, `-${f}`]))

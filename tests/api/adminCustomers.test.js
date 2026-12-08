@@ -46,7 +46,7 @@ describe('GET /admin/customers', () => {
     expect(res.body.data.map((c) => c.name)).toEqual(['Cc']);
   });
 
-  it.each([['pageSize=101'], ['sort=passwordHash'], ['role=admin'], ['page=0']])('rejects ?%s', async (q) => {
+  it.each([['pageSize=101'], ['sort=passwordHash'], ['role=admin'], ['page=0'], ['page=10001']])('rejects ?%s', async (q) => {
     const res = await call('get', `/customers?${q}`);
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');

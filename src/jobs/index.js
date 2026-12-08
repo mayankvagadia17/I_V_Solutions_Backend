@@ -19,10 +19,22 @@ const SCHEDULE = [
 
 const run = (name, opts) => runJob(name, tasks[name], opts);
 
+// stop() cancels future runs and waits for any job still running, so shutdown never cuts one off mid-transaction.
 function start() {
-  const scheduled = SCHEDULE.map(([name, expr]) => cron.schedule(expr, () => run(name), { name, timezone: BUSINESS_TZ, noOverlap: true }));
+  const running = new Set();
+  const tick = (name) => {
+    const p = run(name).finally(() => running.delete(p));
+    running.add(p);
+    return p;
+  };
+  const scheduled = SCHEDULE.map(([name, expr]) => cron.schedule(expr, () => tick(name), { name, timezone: BUSINESS_TZ, noOverlap: true }));
   logger.info({ jobs: SCHEDULE.map(([name, expr]) => `${name} @ ${expr}`) }, `Scheduled ${scheduled.length} jobs (${BUSINESS_TZ})`);
-  return { stop: () => Promise.all(scheduled.map((t) => t.stop())) };
+  return {
+    stop: async () => {
+      await Promise.all(scheduled.map((t) => t.stop()));
+      await Promise.allSettled([...running]);
+    },
+  };
 }
 
 module.exports = { SCHEDULE, run, start };

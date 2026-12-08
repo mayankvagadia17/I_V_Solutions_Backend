@@ -173,7 +173,13 @@ describe('runner and schedule', () => {
 
     const tick = schedule.mock.calls.find(([, , opts]) => opts.name === 'cleanIdempotencyKeys')[1];
     expect(await tick()).toEqual({ deleted: 0 });
+
+    // stop() waits for a job that is still running.
+    const running = tick();
+    let done = false;
+    running.then(() => (done = true));
     await scheduler.stop();
+    expect(done).toBe(true);
     expect(stop).toHaveBeenCalledTimes(7);
   });
 });

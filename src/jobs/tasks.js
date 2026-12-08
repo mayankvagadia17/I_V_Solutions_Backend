@@ -15,7 +15,7 @@ const select = (sql, replacements, transaction) => sequelize.query(sql, { replac
 const OWED = `(b.total_paise - COALESCE((SELECT sum(p.amount_paise) FROM customer_payments p WHERE p.bill_id = b.id AND p.status = 'verified'), 0))::bigint`;
 
 // data.key values of this type already sent today (India time).
-// ponytail: scans today's notifications of one type; add an index on (type, created_at) if they grow large.
+// Uses notifications_type_created_idx.
 async function sentToday(type, today, transaction) {
   const rows = await select(
     `SELECT DISTINCT data->>'key' AS key FROM notifications WHERE type = :type AND created_at >= :since`,

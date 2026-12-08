@@ -21,6 +21,15 @@ describe('rate limits', () => {
     await request(app).get('/api/v1/auth/me');
     expect((await request(app).get('/api/v1/auth/me')).status).toBe(429);
   });
+
+  it('never limits the health and readiness probes', async () => {
+    const app = createApp({ apiLimit: 1 });
+    for (let i = 0; i < 3; i++) {
+      expect((await request(app).get('/api/v1/health')).status).toBe(200);
+      expect((await request(app).get('/api/v1/ready')).status).toBe(200);
+    }
+    expect((await request(app).get('/api/v1/auth/me')).status).toBe(401); // the probes used none of the 1 allowed
+  });
 });
 
 describe('CORS, headers and request ids', () => {

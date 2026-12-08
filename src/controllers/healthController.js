@@ -1,18 +1,19 @@
 const { sequelize } = require('../models');
 
-async function health(req, res) {
-  let db = 'up';
-  try {
-    await sequelize.authenticate();
-  } catch (err) {
-    req.log.warn({ err: err.message }, 'Health check: database unreachable');
-    db = 'down';
-  }
-  res.status(db === 'up' ? 200 : 503).json({
-    status: db === 'up' ? 'ok' : 'degraded',
-    uptime: Math.round(process.uptime()),
-    db,
-  });
+// Liveness: the process is up and serving. No database call, so a database outage does not get the API restarted.
+function health(req, res) {
+  res.json({ status: 'ok', uptime: Math.round(process.uptime()) });
 }
 
-module.exports = { health };
+// Readiness: send traffic here only if the database answers.
+async function ready(req, res) {
+  try {
+    await sequelize.query('SELECT 1');
+    res.json({ status: 'ready', db: 'up' });
+  } catch (err) {
+    req.log.warn({ err: err.message }, 'Readiness check: database unreachable');
+    res.status(503).json({ status: 'not_ready', db: 'down' });
+  }
+}
+
+module.exports = { health, ready };

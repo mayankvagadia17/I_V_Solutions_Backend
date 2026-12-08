@@ -102,7 +102,10 @@ const groups = {
     ['Mark all alerts read', 'POST', '/worker/alerts/read-all', 'Mark every own unread alert read; returns how many.', null, { built: true }],
     ['Profile', 'GET', '/worker/profile', 'Name, mobile and counts: to pay, proof sent, rejected, open, done. Read-only.', null, { built: true }],
   ],
-  Health: [['Health check', 'GET', '/health', 'Status, uptime and DB check.', null, { built: true, health: true }]],
+  Health: [
+    ['Health check', 'GET', '/health', 'Liveness: the process is up. No database call.', null, { built: true, health: true }],
+    ['Ready check', 'GET', '/ready', 'Readiness: 200 when the database answers, 503 when it does not.', null, { built: true, health: true }],
+  ],
 };
 
 const roleToken = { Admin: 'adminToken', Customer: 'customerToken', Worker: 'workerToken' };
@@ -126,11 +129,7 @@ const TESTS = {
   ],
   health: [
     "pm.test('status is 200', () => pm.response.to.have.status(200));",
-    "pm.test('has status, uptime and db', () => {",
-    '  const b = pm.response.json();',
-    "  pm.expect(b).to.include.keys('status', 'uptime', 'db');",
-    "  pm.expect(b.uptime).to.be.a('number');",
-    '});',
+    "pm.test('has a status', () => pm.expect(pm.response.json()).to.have.property('status'));",
   ],
   ok: [
     "pm.test('status is 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",

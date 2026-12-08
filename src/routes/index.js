@@ -1,10 +1,11 @@
 const { Router } = require('express');
 const asyncHandler = require('../utils/asyncHandler');
-const { health } = require('../controllers/healthController');
+const { health, ready } = require('../controllers/healthController');
 
 const router = Router();
 
-router.get('/health', asyncHandler(health));
+router.get('/health', health);
+router.get('/ready', asyncHandler(ready));
 router.use('/auth', require('./auth'));
 router.use('/admin', require('./admin'));
 router.use('/customer', require('./customer'));

@@ -12,6 +12,8 @@ const notFound = require('./middlewares/notFound');
 const errorHandler = require('./middlewares/errorHandler');
 
 const REQUEST_ID = /^[A-Za-z0-9-]{1,64}$/;
+const PROBES = ['/api/v1/health', '/api/v1/ready']; // load balancer checks: not rate limited, not logged
+const isProbe = (req) => PROBES.includes(req.originalUrl);
 
 // ponytail: in-memory rate-limit counters are per instance; use a shared store (Redis) when running several.
 const limiter = (windowMs, limit) =>
@@ -20,6 +22,7 @@ const limiter = (windowMs, limit) =>
     limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    skip: isProbe,
     message: { error: { code: 'TOO_MANY_REQUESTS', message: 'Too many requests, try again later' } },
   });
 
@@ -41,6 +44,7 @@ function createApp({ signInLimit = env.SIGNIN_RATE_LIMIT, apiLimit = env.API_RAT
   app.use(
     pinoHttp({
       logger,
+      autoLogging: { ignore: isProbe },
       genReqId: (req, res) => {
         const incoming = req.headers['x-request-id'];
         const id = REQUEST_ID.test(incoming || '') ? incoming : randomUUID();
