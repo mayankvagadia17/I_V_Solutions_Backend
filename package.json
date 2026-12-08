@@ -14,7 +14,8 @@
     "test:coverage": "jest --runInBand --coverage",
     "wallet:reconcile": "node scripts/reconcile-wallet.js",
     "db:seed:undo": "sequelize-cli db:seed:undo:all",
-    "postman": "node scripts/generate-postman.js"
+    "postman": "node scripts/generate-postman.js",
+    "admin:create": "node scripts/create-admin.js"
   },
   "keywords": [],
   "author": "",
