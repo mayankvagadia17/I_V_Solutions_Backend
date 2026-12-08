@@ -21,12 +21,12 @@ const groups = {
   ],
   Admin: [
     ['Home summary', 'GET', '/admin/home', 'Counts per bill status, items to review, total owed.'],
-    ['List customers', 'GET', '/admin/customers?search=Ramesh&status=active&page=1&pageSize=20', 'Search and list customers with amount owed.'],
+    ['List customers', 'GET', '/admin/customers?search=Ramesh&status=active&sort=-createdAt&page=1&pageSize=20', 'Search (name or mobile start) and list customers with amount owed. sort: name, createdAt, walletBalance (prefix - for descending).', null, { built: true }],
     ['Create customer', 'POST', '/admin/customers', 'Create a customer with a temporary password (must change at first sign-in).', { name: 'Kavita Joshi', mobile: '9812345670', tempPassword: '<temp-password>' }, { built: true, idem: true }],
-    ['Customer detail', 'GET', `/admin/customers/${CUS}`, 'Customer with cards, recent bills and wallet balance.'],
-    ['Update customer', 'PATCH', `/admin/customers/${CUS}`, 'Edit customer or set active/inactive (audited).', { name: 'Ramesh K. Patel', status: 'active' }],
-    ['Add card', 'POST', `/admin/customers/${CUS}/cards`, 'Add a card: name and last 4 digits only.', { name: 'HDFC Millennia', last4: '4821', chargePercent: 1.5 }],
-    ['Update card', 'PATCH', `/admin/cards/${CARD}`, 'Change card name, charge % or status (audited).', { chargePercent: 1.75 }],
+    ['Customer detail', 'GET', `/admin/customers/${CUS}`, 'Customer with cards, recent bills and wallet balance.', null, { built: true }],
+    ['Update customer', 'PATCH', `/admin/customers/${CUS}`, 'Edit name, mobile or status (audited). Deactivating revokes their tokens; nothing is ever deleted.', { name: 'Ramesh K. Patel', status: 'active' }, { built: true, idem: true }],
+    ['Add card', 'POST', `/admin/customers/${CUS}/cards`, 'Add a card: name and last 4 digits only. 409 CARD_EXISTS for a duplicate.', { name: 'HDFC Millennia', last4: '4821', chargePercent: 1.5 }, { built: true, idem: true }],
+    ['Update card', 'PATCH', `/admin/cards/${CARD}`, 'Change card name, charge % or status (audited). A new % applies to bills created afterwards.', { chargePercent: 1.75 }, { built: true, idem: true }],
     ['Create first bill', 'POST', `/admin/cards/${CARD}/bills`, 'Create the first bill for a card; goes to waiting_for_approval.', { amount: 45230.0, bankDueDate: '2026-12-20' }, { idem: true }],
     ['List bills', 'GET', '/admin/bills?status=with_worker&page=1&pageSize=20', 'List bills filtered by status, customer, worker or month.'],
     ['Bill detail', 'GET', `/admin/bills/${BILL}`, 'Bill with task, proofs, payments and history.'],
@@ -38,15 +38,17 @@ const groups = {
     ['Payments to review', 'GET', '/admin/payments?status=under_review&page=1&pageSize=20', 'Customer payments waiting for review.'],
     ['Approve payment', 'POST', `/admin/payments/${PAY}/approve`, 'Approve payment: bill → paid, wallet down (one transaction).', null, { idem: true }],
     ['Reject payment', 'POST', `/admin/payments/${PAY}/reject`, 'Reject payment with a reason.', { reason: 'Amount received is ₹45,000.00, expected ₹45,908.00' }, { idem: true }],
-    ['List accounts', 'GET', '/admin/accounts?status=active', 'Business accounts with manual balance and QR.'],
-    ['Create account', 'POST', '/admin/accounts', 'Add a business account (bank / UPI).', { name: 'Hishab SBI Current', holderName: 'Suresh Mehta', upiId: 'hishab@sbi', bankName: 'SBI', accountLast4: '7702', balance: 125000.0 }],
-    ['Update account', 'PATCH', `/admin/accounts/${ACC}`, 'Update account; the balance is entered manually with a reason (audited).', { balance: 171908.45, reason: 'Bank statement 7 Dec' }],
-    ['Upload account QR', 'POST', `/admin/accounts/${ACC}/qr`, 'Upload the UPI QR image (JPG/PNG/WEBP, max 5 MB).', null, { form: [{ key: 'qr', type: 'file', src: [] }] }],
-    ['List workers', 'GET', '/admin/workers?status=active&page=1&pageSize=20', 'Workers with open task counts.'],
+    ['List accounts', 'GET', '/admin/accounts?status=active&sort=name&page=1&pageSize=20', 'Business accounts with manual balance and QR link. sort: name, createdAt.', null, { built: true }],
+    ['Account detail', 'GET', `/admin/accounts/${ACC}`, 'Account with its 20 most recent transactions (worker proofs paid from it, customer payments to it).', null, { built: true }],
+    ['Create account', 'POST', '/admin/accounts', 'Add a business account (bank / UPI). 409 UPI_TAKEN for a UPI ID already used.', { name: 'Hishab SBI Current', holderName: 'Suresh Mehta', upiId: 'hishab@sbi', bankName: 'SBI', accountLast4: '7702', balance: 125000.0 }, { built: true, idem: true }],
+    ['Update account', 'PATCH', `/admin/accounts/${ACC}`, 'Update account or set active/inactive. A balance change needs a reason and is audited with before/after.', { balance: 171908.45, reason: 'Bank statement 7 Dec' }, { built: true, idem: true }],
+    ['Upload account QR', 'POST', `/admin/accounts/${ACC}/qr`, 'Upload or replace the UPI QR image (JPG/PNG/WEBP checked by content, max 5 MB).', null, { built: true, idem: true, form: [{ key: 'qr', type: 'file', src: [] }] }],
+    ['Account QR image', 'GET', `/admin/accounts/${ACC}/qr`, 'The QR image itself. Private: admins only, never cached.', null, { built: true, test: 'image' }],
+    ['List workers', 'GET', '/admin/workers?status=active&sort=name&page=1&pageSize=20', 'Workers with open task counts. sort: name, createdAt, openTaskCount.', null, { built: true }],
     ['Create worker', 'POST', '/admin/workers', 'Create a worker with a temporary password (must change at first sign-in).', { name: 'Sunil Yadav', mobile: '9823456781', tempPassword: '<temp-password>' }, { built: true, idem: true }],
-    ['Update worker', 'PATCH', `/admin/workers/${WRK}`, 'Edit worker or set active/inactive (audited).', { status: 'inactive' }],
+    ['Update worker', 'PATCH', `/admin/workers/${WRK}`, 'Edit name, mobile or status (audited). 409 WORKER_HAS_OPEN_TASKS when deactivating a worker with open tasks.', { status: 'inactive' }, { built: true, idem: true }],
     ['Reset user password', 'POST', `/admin/users/${USER}/reset-password`, 'Forgot password: set a temporary password for a worker or customer; revokes their tokens.', { tempPassword: '<temp-password>' }, { built: true, idem: true }],
-    ['Worker report', 'GET', `/admin/workers/${WRK}/report?from=2026-11-01&to=2026-11-30`, 'Tasks done, amount paid, rejections for a date range.'],
+    ['Worker report', 'GET', `/admin/workers/${WRK}/report?from=2026-11-01&to=2026-11-30`, 'India-time date range (max 366 days): tasks done, amount paid, rejections, average hours to proof, open tasks.', null, { built: true }],
     ['Alerts', 'GET', '/admin/alerts?page=1&pageSize=20', 'Admin notifications.'],
     ['Audit log', 'GET', '/admin/audit-log?entityType=bill&page=1&pageSize=50', 'Read-only audit trail.'],
   ],
@@ -119,6 +121,14 @@ const TESTS = {
     "  pm.expect(b.uptime).to.be.a('number');",
     '});',
   ],
+  ok: [
+    "pm.test('status is 2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+    "pm.test('JSON with data', () => pm.expect(pm.response.json()).to.have.property('data'));",
+  ],
+  image: [
+    "pm.test('status is 200', () => pm.response.to.have.status(200));",
+    "pm.test('is an image', () => pm.expect(pm.response.headers.get('Content-Type')).to.match(/^image\\//));",
+  ],
   me: [
     "pm.test('status is 200', () => pm.response.to.have.status(200));",
     "pm.test('returns the user without secrets', () => {",
@@ -151,7 +161,7 @@ function request([name, method, p, desc, body, opts = {}]) {
   if (opts.signIn || opts.health) req.auth = { type: 'noauth' };
 
   const item = { name, request: req };
-  const exec = TESTS[opts.signIn ? 'signIn' : opts.health ? 'health' : opts.test];
+  const exec = TESTS[opts.signIn ? 'signIn' : opts.health ? 'health' : opts.test ?? (opts.built ? 'ok' : undefined)];
   if (exec) item.event = [{ listen: 'test', script: { type: 'text/javascript', exec } }];
   return item;
 }

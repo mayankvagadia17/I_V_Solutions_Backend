@@ -15,5 +15,34 @@ const password = Joi.string()
 const name = Joi.string().trim().min(2).max(100);
 const uuid = Joi.string().guid({ version: ['uuidv4', 'uuidv5', 'uuidv7'] });
 const idParam = Joi.object({ id: uuid.required() });
+const status = Joi.string().valid('active', 'inactive');
+const last4 = Joi.string().pattern(/^[0-9]{4}$/).messages({ 'string.pattern.base': '"{#label}" must be exactly 4 digits' });
+const reason = Joi.string().trim().min(3).max(500);
+// A calendar date "YYYY-MM-DD" (isoDate() would rewrite it to a full timestamp).
+const date = Joi.string()
+  .pattern(/^\d{4}-\d{2}-\d{2}$/)
+  .custom((v, h) => (new Date(`${v}T00:00:00Z`).toISOString().startsWith(v) ? v : h.error('date.base')))
+  .messages({ 'string.pattern.base': '"{#label}" must be YYYY-MM-DD', 'date.base': '"{#label}" is not a real date' });
 
-module.exports = { mobile, password, name, uuid, idParam };
+// At most 2 decimals. Joi's precision() would silently round with convert on, so check instead.
+const twoDecimals = (value, helpers) =>
+  Math.abs(value * 100 - Math.round(value * 100)) < 1e-6 ? value : helpers.error('number.precision', { limit: 2 });
+
+// Money comes in as rupees (decision 16) and is turned into paise by the service.
+const rupees = Joi.number().min(0).max(1e9).custom(twoDecimals);
+const percent = Joi.number().min(0).max(100).custom(twoDecimals);
+
+// Shared list query: page, pageSize (max 100), a whitelisted sort ("name" or "-name"), plus per-endpoint filters.
+const listQuery = (sortFields, filters = {}, defaultSort = '-createdAt') =>
+  Joi.object({
+    page: Joi.number().integer().min(1).default(1),
+    pageSize: Joi.number().integer().min(1).max(100).default(20),
+    sort: Joi.string()
+      .valid(...sortFields.flatMap((f) => [f, `-${f}`]))
+      .default(defaultSort),
+    ...filters,
+  });
+
+const search = Joi.string().trim().min(1).max(100);
+
+module.exports = { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, percent, listQuery, search };

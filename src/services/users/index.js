@@ -1,9 +1,9 @@
 const bcrypt = require('bcrypt');
 const { UniqueConstraintError } = require('sequelize');
 const env = require('../../config/env');
-const { sequelize, User, Customer } = require('../../models');
+const { sequelize, User, Customer, Bill } = require('../../models');
 const ApiError = require('../../utils/ApiError');
-const { ROLES } = require('../../utils/constants');
+const { ROLES, ACCOUNT_STATUS, OPEN_TASK_STATUSES, ASSIGN_LOCK_ID } = require('../../utils/constants');
 const audit = require('../audit');
 const { toPublicUser } = require('./serialize');
 
@@ -51,4 +51,35 @@ async function resetPassword(userId, tempPassword, ctx) {
   });
 }
 
-module.exports = { createUser, resetPassword };
+// Admin edits a worker's or customer's name, mobile or status. Never deletes: deactivating is the delete.
+// Deactivating raises token_version, so the user's tokens stop working at once.
+// A worker with open tasks cannot be deactivated (reassign them first).
+async function updateUser(role, userId, changes, ctx) {
+  try {
+    return await sequelize.transaction(async (transaction) => {
+      // Same lock as auto-assign: a worker cannot be picked for a bill while being deactivated.
+      if (role === ROLES.WORKER && changes.status === ACCOUNT_STATUS.INACTIVE) {
+        await sequelize.query('SELECT pg_advisory_xact_lock(:id)', { replacements: { id: ASSIGN_LOCK_ID }, transaction });
+      }
+      const user = await User.findOne({ where: { id: userId, role }, transaction, lock: transaction.LOCK.UPDATE });
+      if (!user) throw new ApiError(404, 'NOT_FOUND', `${role === ROLES.WORKER ? 'Worker' : 'Customer'} not found`);
+
+      const deactivating = changes.status === ACCOUNT_STATUS.INACTIVE && user.status !== ACCOUNT_STATUS.INACTIVE;
+      if (deactivating && role === ROLES.WORKER) {
+        const open = await Bill.count({ where: { workerId: user.id, taskStatus: OPEN_TASK_STATUSES }, transaction });
+        if (open) throw new ApiError(409, 'WORKER_HAS_OPEN_TASKS', `Worker has ${open} open task(s); change their worker first`);
+      }
+
+      const before = toPublicUser(user);
+      await user.update({ ...changes, ...(deactivating && { tokenVersion: user.tokenVersion + 1 }) }, { transaction });
+      const after = toPublicUser(user);
+      await audit.record({ ...ctx, action: `${role}.updated`, entityType: 'user', entityId: user.id, before, after }, transaction);
+      return after;
+    });
+  } catch (err) {
+    if (err instanceof UniqueConstraintError) throw new ApiError(409, 'MOBILE_TAKEN', 'This mobile number is already registered');
+    throw err;
+  }
+}
+
+module.exports = { createUser, resetPassword, updateUser };

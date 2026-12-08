@@ -1,6 +1,5 @@
 const multer = require('multer');
 const ApiError = require('../utils/ApiError');
-const storage = require('../services/storage');
 const { maxFileSize } = require('../config/storage');
 
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'];
@@ -22,17 +21,17 @@ const parser = multer({
       : cb(new ApiError(400, 'INVALID_FILE_TYPE', 'Only JPG, PNG or WEBP images are allowed')),
 });
 
-// Usage: router.post('/x', ...uploadImage('screenshot'), controller)
-// After it runs, req.file.key holds the stored file's key.
+// Usage: router.post('/x', ...uploadImage('screenshot'), idempotency(), controller)
+// Checks the file only; it is not saved here. After it runs, req.file = { buffer, ext, size }.
+// The service saves it through services/storage, so a rejected or replayed request leaves no file behind.
 function uploadImage(field) {
   return [
     parser.single(field),
-    async (req, res, next) => {
+    (req, res, next) => {
       if (!req.file) return next(new ApiError(400, 'FILE_REQUIRED', `"${field}" image is required`));
       const ext = sniffExt(req.file.buffer);
       if (!ext) return next(new ApiError(400, 'INVALID_FILE_TYPE', 'File is not a valid JPG, PNG or WEBP image'));
-      const { key } = await storage.save(req.file.buffer, ext);
-      req.file = { key, size: req.file.size, mimetype: req.file.mimetype };
+      req.file = { buffer: req.file.buffer, ext, size: req.file.size };
       next();
     },
   ];

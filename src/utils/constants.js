@@ -25,4 +25,16 @@ const CUSTOMER_PAYMENT_STATUS = Object.freeze({
 
 const ACCOUNT_STATUS = Object.freeze({ ACTIVE: 'active', INACTIVE: 'inactive' });
 
-module.exports = { ROLES, BILL_STATUS, WORKER_TASK_STATUS, CUSTOMER_PAYMENT_STATUS, ACCOUNT_STATUS };
+// A worker's task is open until its proof is verified.
+const OPEN_TASK_STATUSES = Object.freeze([WORKER_TASK_STATUS.TO_PAY, WORKER_TASK_STATUS.PROOF_SENT, WORKER_TASK_STATUS.REJECTED]);
+
+// pg_advisory_xact_lock id held while choosing or deactivating a worker, so the two never interleave.
+const ASSIGN_LOCK_ID = 7301;
+
+// "9:00 AM" rules and report date ranges are in India time; timestamps are stored in UTC.
+const BUSINESS_TZ = 'Asia/Kolkata';
+
+module.exports = {
+  ROLES, BILL_STATUS, WORKER_TASK_STATUS, CUSTOMER_PAYMENT_STATUS, ACCOUNT_STATUS,
+  OPEN_TASK_STATUSES, ASSIGN_LOCK_ID, BUSINESS_TZ,
+};

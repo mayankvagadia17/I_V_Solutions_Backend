@@ -4,17 +4,39 @@ const requireRole = require('../middlewares/requireRole');
 const requirePasswordChanged = require('../middlewares/requirePasswordChanged');
 const idempotency = require('../middlewares/idempotency');
 const validate = require('../middlewares/validate');
+const { uploadImage } = require('../middlewares/upload');
 const { ROLES } = require('../utils/constants');
 const v = require('../validators/admin');
 const users = require('../controllers/admin/usersController');
+const customers = require('../controllers/admin/customersController');
+const workers = require('../controllers/admin/workersController');
+const accounts = require('../controllers/admin/accountsController');
 
 const router = Router();
 router.use(auth, requireRole(ROLES.ADMIN), requirePasswordChanged, idempotency());
 
-router.post('/customers', validate(v.createUser), users.createCustomer);
-router.post('/workers', validate(v.createUser), users.createWorker);
-router.post('/users/:id/reset-password', validate(v.idParam, 'params'), validate(v.resetPassword), users.resetPassword);
+const id = validate(v.idParam, 'params');
 
-// TODO: Phase 3 — customers, cards, accounts and workers CRUD.
+router.post('/users/:id/reset-password', id, validate(v.resetPassword), users.resetPassword);
+
+router.get('/customers', validate(v.listCustomers, 'query'), customers.list);
+router.post('/customers', validate(v.createUser), users.createCustomer);
+router.get('/customers/:id', id, customers.get);
+router.patch('/customers/:id', id, validate(v.updateCustomer), customers.update);
+router.post('/customers/:id/cards', id, validate(v.createCard), customers.addCard);
+router.patch('/cards/:id', id, validate(v.updateCard), customers.updateCard);
+
+router.get('/workers', validate(v.listWorkers, 'query'), workers.list);
+router.post('/workers', validate(v.createUser), users.createWorker);
+router.patch('/workers/:id', id, validate(v.updateWorker), workers.update);
+router.get('/workers/:id/report', id, validate(v.workerReport, 'query'), workers.report);
+
+router.get('/accounts', validate(v.listAccounts, 'query'), accounts.list);
+router.post('/accounts', validate(v.createAccount), accounts.create);
+router.get('/accounts/:id', id, accounts.get);
+router.patch('/accounts/:id', id, validate(v.updateAccount), accounts.update);
+router.get('/accounts/:id/qr', id, accounts.qr);
+// idempotency() again: the router-level one cannot see the file until uploadImage has parsed it.
+router.post('/accounts/:id/qr', id, ...uploadImage('qr'), idempotency(), accounts.uploadQr);
 
 module.exports = router;

@@ -1,5 +1,4 @@
 const fs = require('fs');
-const path = require('path');
 const express = require('express');
 const request = require('supertest');
 const Joi = require('joi');
@@ -74,18 +73,19 @@ describe('validate', () => {
 });
 
 describe('uploadImage', () => {
-  const app = appWith(...uploadImage('screenshot'));
-  afterAll(() => fs.rmSync(uploadDir, { recursive: true, force: true }));
+  const app = appWith(...uploadImage('screenshot'), (req, res) => res.json({ ext: req.file.ext, size: req.file.size, bytes: req.file.buffer.length }));
+  const filesOnDisk = () => (fs.existsSync(uploadDir) ? fs.readdirSync(uploadDir).filter((f) => f !== '.gitkeep') : []);
 
   it.each([
     ['png', PNG, 'image/png'],
     ['jpg', JPG, 'image/jpeg'],
     ['webp', WEBP, 'image/webp'],
-  ])('stores a real %s under a random name', async (ext, buf, contentType) => {
-    const res = await request(app).post('/t').attach('screenshot', buf, { filename: `proof.${ext}`, contentType });
+  ])('accepts a real %s and keeps it in memory for the service to save', async (ext, buf, contentType) => {
+    const before = filesOnDisk().length;
+    const res = await request(app).post('/t').attach('screenshot', buf, { filename: 'whatever.bin', contentType });
     expect(res.status).toBe(200);
-    expect(res.body.file.key).toMatch(new RegExp(`^[0-9a-f-]{36}\\.${ext}$`));
-    expect(fs.existsSync(path.join(uploadDir, res.body.file.key))).toBe(true);
+    expect(res.body).toEqual({ ext, size: buf.length, bytes: buf.length }); // type from content, not the file name
+    expect(filesOnDisk()).toHaveLength(before);
   });
 
   it('rejects a file whose content is not an image even if it claims to be', async () => {
