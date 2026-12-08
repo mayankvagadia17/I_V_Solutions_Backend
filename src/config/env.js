@@ -24,6 +24,8 @@ const schema = Joi.object({
     .when('NODE_ENV', { is: 'test', then: Joi.number().min(4), otherwise: Joi.number().min(12) }),
   SIGNIN_RATE_LIMIT: Joi.number().integer().min(1).default(10), // per IP per 15 minutes
   API_RATE_LIMIT: Joi.number().integer().min(1).default(300), // per IP per minute
+  // Decision 5: off, so a customer payment must equal what is still owed on the bill.
+  PART_PAYMENTS_ENABLED: Joi.boolean().default(false),
 }).unknown(true);
 
 const { value, error } = schema.validate(process.env, { abortEarly: false });

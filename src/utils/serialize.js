@@ -86,4 +86,44 @@ const proof = (p) => ({
 
 const adminProof = (p) => ({ ...proof(p), screenshotUrl: `/api/v1/admin/proofs/${p.id}/screenshot` });
 
-module.exports = { money, card, bill, account, task, proof, adminProof };
+// The screenshot key never leaves the API; admins open it through screenshotUrl.
+const payment = (p) => ({
+  id: p.id,
+  billId: p.billId,
+  customerId: p.customerId,
+  accountId: p.accountId,
+  ...(p.account && { account: { id: p.account.id, name: p.account.name } }),
+  ...(p.bill && { bill: { ...money('total', p.bill.totalPaise), status: p.bill.status, repayDueDate: p.bill.repayDueDate, card: cardOf(p.bill), customer: { name: p.bill.customer?.user?.name ?? null } } }),
+  ...money('amount', p.amountPaise),
+  referenceId: p.referenceId,
+  status: p.status,
+  rejectReason: p.rejectReason ?? null,
+  reviewedAt: p.reviewedAt ?? null,
+  createdAt: p.createdAt,
+});
+
+const adminPayment = (p) => ({ ...payment(p), screenshotUrl: `/api/v1/admin/payments/${p.id}/screenshot` });
+
+// What the customer sees on the pay screen: where to send money. The QR image comes from the customer route.
+const payAccount = (a) => ({
+  id: a.id,
+  name: a.name,
+  holderName: a.holderName,
+  bankName: a.bankName ?? null,
+  accountLast4: a.accountLast4 ?? null,
+  upiId: a.upiId ?? null,
+  qrUrl: a.qrKey ? `/api/v1/customer/accounts/${a.id}/qr` : null,
+});
+
+// One wallet ledger line. amount is signed: + bill paid for the customer, − payment received.
+const walletEntry = (e) => ({
+  id: e.id,
+  type: e.type,
+  billId: e.billId,
+  ...(e.bill && { card: cardOf(e.bill) }),
+  ...money('amount', e.amountPaise),
+  ...money('balanceAfter', e.balanceAfterPaise),
+  createdAt: e.createdAt,
+});
+
+module.exports = { money, card, bill, account, task, proof, adminProof, payment, adminPayment, payAccount, walletEntry };

@@ -39,6 +39,8 @@ module.exports = {
 
   listProofs: listQuery(['createdAt'], { status: Joi.string().valid('submitted', 'approved', 'rejected').default('submitted') }, 'createdAt'),
   rejectProof: Joi.object({ reason: reason.required() }),
+  listPayments: listQuery(['createdAt'], { status: Joi.string().valid('under_review', 'verified', 'rejected').default('under_review') }, 'createdAt'),
+  rejectPayment: Joi.object({ reason: reason.required() }),
   noBody,
 
   listAccounts: listQuery(['name', 'createdAt'], { status }, 'name'),

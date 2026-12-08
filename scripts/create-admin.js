@@ -31,7 +31,7 @@ async function createAdmin(input) {
       return after;
     });
   } catch (err) {
-    if (err instanceof UniqueConstraintError) throw new Error('This mobile number is already registered');
+    if (err instanceof UniqueConstraintError) throw new Error('This mobile number is already registered', { cause: err });
     throw err;
   }
 }

@@ -1,6 +1,8 @@
 // The wallet is what the customer owes. wallet_entries is the ledger (append-only, source of truth);
 // customers.wallet_balance_paise is updated with it in the caller's transaction (decision 7).
-const { Customer, WalletEntry } = require('../../models');
+const { Customer, WalletEntry, Bill, Card } = require('../../models');
+const { order, pageOptions, listResult } = require('../../utils/list');
+const serialize = require('../../utils/serialize');
 
 const TYPES = Object.freeze({ BILL_PAID: 'bill_paid', PAYMENT_RECEIVED: 'payment_received' });
 
@@ -20,4 +22,16 @@ async function record({ customerId, billId, type, amountPaise, workerProofId = n
   return entry;
 }
 
-module.exports = { record, TYPES };
+// The customer's own wallet: balance owed plus the ledger, newest first.
+async function list(customerId, query) {
+  const customer = await Customer.findByPk(customerId, { attributes: ['walletBalancePaise'] });
+  const { rows, count } = await WalletEntry.findAndCountAll({
+    where: { customerId },
+    include: [{ model: Bill, as: 'bill', attributes: ['id'], include: [{ model: Card, as: 'card', attributes: ['name', 'last4'] }] }],
+    order: [...order(query.sort), ['id', 'DESC']],
+    ...pageOptions(query),
+  });
+  return { ...listResult(query, rows, count, serialize.walletEntry), ...serialize.money('walletBalance', customer.walletBalancePaise) };
+}
+
+module.exports = { record, list, TYPES };

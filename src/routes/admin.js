@@ -13,6 +13,7 @@ const workers = require('../controllers/admin/workersController');
 const accounts = require('../controllers/admin/accountsController');
 const bills = require('../controllers/admin/billsController');
 const proofs = require('../controllers/admin/proofsController');
+const payments = require('../controllers/admin/paymentsController');
 
 const router = Router();
 router.use(auth, requireRole(ROLES.ADMIN), requirePasswordChanged, idempotency());
@@ -37,6 +38,12 @@ router.get('/proofs', validate(v.listProofs, 'query'), proofs.list);
 router.get('/proofs/:id/screenshot', id, proofs.screenshot);
 router.post('/proofs/:id/approve', idempotency({ required: true }), id, validate(v.noBody), proofs.approve);
 router.post('/proofs/:id/reject', idempotency({ required: true }), id, validate(v.rejectProof), proofs.reject);
+
+// Review queue: oldest first by default.
+router.get('/payments', validate(v.listPayments, 'query'), payments.list);
+router.get('/payments/:id/screenshot', id, payments.screenshot);
+router.post('/payments/:id/approve', idempotency({ required: true }), id, validate(v.noBody), payments.approve);
+router.post('/payments/:id/reject', idempotency({ required: true }), id, validate(v.rejectPayment), payments.reject);
 
 router.get('/workers', validate(v.listWorkers, 'query'), workers.list);
 router.post('/workers', validate(v.createUser), users.createWorker);
