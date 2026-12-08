@@ -23,6 +23,8 @@ const CUSTOMER_PAYMENT_STATUS = Object.freeze({
   REJECTED: 'rejected',
 });
 
+const PROOF_STATUS = Object.freeze({ SUBMITTED: 'submitted', APPROVED: 'approved', REJECTED: 'rejected' });
+
 const ACCOUNT_STATUS = Object.freeze({ ACTIVE: 'active', INACTIVE: 'inactive' });
 
 // A worker's task is open until its proof is verified.
@@ -35,6 +37,6 @@ const ASSIGN_LOCK_ID = 7301;
 const BUSINESS_TZ = 'Asia/Kolkata';
 
 module.exports = {
-  ROLES, BILL_STATUS, WORKER_TASK_STATUS, CUSTOMER_PAYMENT_STATUS, ACCOUNT_STATUS,
+  ROLES, BILL_STATUS, WORKER_TASK_STATUS, CUSTOMER_PAYMENT_STATUS, PROOF_STATUS, ACCOUNT_STATUS,
   OPEN_TASK_STATUSES, ASSIGN_LOCK_ID, BUSINESS_TZ,
 };

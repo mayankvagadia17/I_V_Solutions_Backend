@@ -32,9 +32,10 @@ const groups = {
     ['Bill detail', 'GET', `/admin/bills/${BILL}`, 'Bill with task, proofs, payments and history.'],
     ['Edit bill', 'PATCH', `/admin/bills/${BILL}`, 'Edit amount or due date. Only an amount change after approval sends it back for customer approval (task cancelled); any edit of a declined bill sends it back. 409 INVALID_STATE once proof is sent.', { amount: 46100.0, bankDueDate: '2026-12-22' }, { built: true, idem: true }],
     ['Change worker', 'PATCH', `/admin/bills/${BILL}/worker`, 'Give a with_worker bill to another active worker (or assign one left without a worker). New task starts at to_pay; both workers notified.', { workerId: WRK }, { built: true, idem: true }],
-    ['Proofs to review', 'GET', '/admin/proofs?status=submitted&page=1&pageSize=20', 'Worker proofs waiting for review.'],
-    ['Approve proof', 'POST', `/admin/proofs/${PROOF}/approve`, 'Approve proof: bill → due, wallet up (one transaction).', null, { idem: true }],
-    ['Reject proof', 'POST', `/admin/proofs/${PROOF}/reject`, 'Reject proof with a reason; the worker uploads again.', { reason: 'Screenshot is cut off, reference ID not visible' }, { idem: true }],
+    ['Proofs to review', 'GET', '/admin/proofs?status=submitted&sort=createdAt&page=1&pageSize=20', 'Worker proofs by status (submitted by default), oldest first, with worker, account, bill and a private screenshot link.', null, { built: true }],
+    ['Proof screenshot', 'GET', `/admin/proofs/${PROOF}/screenshot`, 'The proof screenshot itself. Private: admins only, never cached.', null, { built: true, test: 'image' }],
+    ['Approve proof', 'POST', `/admin/proofs/${PROOF}/approve`, 'Approve proof in one transaction: proof approved, task verified, bill due, wallet up by bill + charge, audit; worker and customer notified. A second tap is 409 INVALID_STATE.', null, { built: true, idem: true }],
+    ['Reject proof', 'POST', `/admin/proofs/${PROOF}/reject`, 'Reject proof with a reason: task back to the worker as rejected; they upload a new proof.', { reason: 'Screenshot is cut off, reference ID not visible' }, { built: true, idem: true }],
     ['Payments to review', 'GET', '/admin/payments?status=under_review&page=1&pageSize=20', 'Customer payments waiting for review.'],
     ['Approve payment', 'POST', `/admin/payments/${PAY}/approve`, 'Approve payment: bill → paid, wallet down (one transaction).', null, { idem: true }],
     ['Reject payment', 'POST', `/admin/payments/${PAY}/reject`, 'Reject payment with a reason.', { reason: 'Amount received is ₹45,000.00, expected ₹45,908.00' }, { idem: true }],
@@ -74,9 +75,10 @@ const groups = {
     ['Profile', 'GET', '/customer/profile', 'Name, mobile and cards (name, last 4, charge %).'],
   ],
   Worker: [
-    ['List tasks', 'GET', '/worker/tasks?status=to_pay&page=1&pageSize=20', 'Own open tasks (to_pay, rejected).'],
-    ['Task detail', 'GET', `/worker/tasks/${TASK}`, 'Bill amount, bank due date, card (name, last 4), last reject reason.'],
-    ['Submit proof', 'POST', `/worker/tasks/${TASK}/proof`, 'Upload card payment proof: screenshot, amount, paid-from account, reference ID, time paid, note.', null, {
+    ['List tasks', 'GET', '/worker/tasks?status=to_pay&sort=bankDueDate&page=1&pageSize=20', 'Own open tasks (to_pay, proof_sent, rejected), earliest bank due date first. sort: bankDueDate, assignedAt.', null, { built: true }],
+    ['Task detail', 'GET', `/worker/tasks/${TASK}`, 'Own task: bill amount, bank due date, card (name, last 4), customer name, last reject reason.', null, { built: true }],
+    ['Submit proof', 'POST', `/worker/tasks/${TASK}/proof`, 'Upload card payment proof: screenshot, amount (= bill amount, no charge), paid-from account, reference ID (unique), time paid, note. 400 AMOUNT_MISMATCH, 409 DUPLICATE_REFERENCE.', null, {
+      built: true,
       idem: true,
       form: [
         { key: 'screenshot', type: 'file', src: [] },
@@ -87,7 +89,7 @@ const groups = {
         { key: 'note', value: 'Paid via net banking', type: 'text' },
       ],
     }],
-    ['History', 'GET', '/worker/history?from=2026-11-01&to=2026-11-30&page=1&pageSize=20', 'Finished tasks.'],
+    ['History', 'GET', '/worker/history?from=2026-11-01&to=2026-11-30&page=1&pageSize=20', 'Own approved proofs by review time; from/to are India-time dates (optional).', null, { built: true }],
     ['Alerts', 'GET', '/worker/alerts?page=1&pageSize=20', 'Own notifications.'],
     ['Profile', 'GET', '/worker/profile', 'Name, mobile and task counts.'],
   ],

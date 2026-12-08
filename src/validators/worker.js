@@ -1,2 +1,16 @@
-// TODO: joi schemas for worker endpoints.
-module.exports = {};
+const Joi = require('joi');
+const { uuid, idParam, billAmount, listQuery, referenceId, pastMoment, dateRange } = require('./common');
+
+module.exports = {
+  idParam,
+  listTasks: listQuery(['bankDueDate', 'assignedAt'], { status: Joi.string().valid('to_pay', 'proof_sent', 'rejected') }, 'bankDueDate'),
+  history: dateRange(listQuery(['reviewedAt'], {}, '-reviewedAt')),
+  // Multipart text fields: joi converts amount and paidAt from strings.
+  submitProof: Joi.object({
+    amount: billAmount.required(),
+    paidFromAccountId: uuid.required(),
+    referenceId: referenceId.required(),
+    paidAt: pastMoment.required(),
+    note: Joi.string().trim().max(500).allow(''),
+  }),
+};

@@ -46,4 +46,18 @@ const listQuery = (sortFields, filters = {}, defaultSort = '-createdAt') =>
 
 const search = Joi.string().trim().min(1).max(100);
 
-module.exports = { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, billAmount, percent, listQuery, search };
+// Bank / UPI reference IDs are stored trimmed and uppercased (decision 12; a DB CHECK enforces it).
+const referenceId = Joi.string().trim().uppercase().min(4).max(40).pattern(/^[A-Z0-9][A-Z0-9/_.-]*$/)
+  .messages({ 'string.pattern.base': '"{#label}" may contain only letters, digits and / _ . -' });
+
+// A moment that has already happened (5 minutes' grace for a phone clock running ahead).
+const pastMoment = Joi.date().iso().custom((v, h) => (v.getTime() <= Date.now() + 5 * 60 * 1000 ? v : h.error('date.max', { limit: 'now' })));
+
+// India-time dates from..to, both optional; "to" must not be before "from".
+const dateRange = (schema) => schema.keys({ from: date, to: date }).custom((v, h) =>
+  v.from && v.to && v.to < v.from ? h.message({ custom: '"to" must be on or after "from"' }) : v);
+
+// For actions that take no body (approve): anything sent is an unknown field.
+const noBody = Joi.object({});
+
+module.exports = { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, billAmount, percent, listQuery, search, referenceId, pastMoment, dateRange, noBody };

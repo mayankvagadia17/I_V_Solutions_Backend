@@ -50,4 +50,40 @@ const account = (a) => ({
   updatedAt: a.updatedAt,
 });
 
-module.exports = { money, card, bill, account };
+const cardOf = (b) => b.card && { name: b.card.name, last4: b.card.last4 };
+
+// A worker's view of a bill: what to pay at the bank (no charge, no wallet).
+const task = (b) => ({
+  id: b.id,
+  taskStatus: b.taskStatus,
+  billStatus: b.status,
+  ...money('amount', b.amountPaise),
+  bankDueDate: b.bankDueDate,
+  card: cardOf(b),
+  customer: { name: b.customer?.user?.name ?? null },
+  assignedAt: b.assignedAt ?? null,
+  lastRejectReason: b.get?.('lastRejectReason') ?? null,
+});
+
+// The screenshot key never leaves the API; admins open it through screenshotUrl.
+const proof = (p) => ({
+  id: p.id,
+  billId: p.billId,
+  workerId: p.workerId,
+  ...(p.worker && { worker: { id: p.worker.id, name: p.worker.name } }),
+  paidFromAccountId: p.paidFromAccountId,
+  ...(p.paidFromAccount && { paidFromAccount: { id: p.paidFromAccount.id, name: p.paidFromAccount.name } }),
+  ...(p.bill && { bill: { ...money('amount', p.bill.amountPaise), bankDueDate: p.bill.bankDueDate, card: cardOf(p.bill), customer: { name: p.bill.customer?.user?.name ?? null } } }),
+  ...money('amount', p.amountPaise),
+  referenceId: p.referenceId,
+  paidAt: p.paidAt,
+  note: p.note ?? null,
+  status: p.status,
+  rejectReason: p.rejectReason ?? null,
+  reviewedAt: p.reviewedAt ?? null,
+  createdAt: p.createdAt,
+});
+
+const adminProof = (p) => ({ ...proof(p), screenshotUrl: `/api/v1/admin/proofs/${p.id}/screenshot` });
+
+module.exports = { money, card, bill, account, task, proof, adminProof };

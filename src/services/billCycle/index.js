@@ -1,6 +1,6 @@
 // Bill cycle part 1: create, approve, decline, edit, change worker (section 5.1).
 // Each action is one transaction: bill row locked, status checked under the lock, history + audit + notifications written.
-const { sequelize, User, Card, Bill, BillStatusHistory } = require('../../models');
+const { sequelize, User, Card, Bill } = require('../../models');
 const ApiError = require('../../utils/ApiError');
 const { ROLES, ACCOUNT_STATUS, BILL_STATUS } = require('../../utils/constants');
 const { toPaise, chargePaise } = require('../../utils/money');
@@ -8,37 +8,11 @@ const serialize = require('../../utils/serialize');
 const audit = require('../audit');
 const assignment = require('../assignment');
 const { notify, notifyAdmins } = require('../notification');
+const { invalidState, lockBill, view, history } = require('./shared');
 
 const { WAITING_FOR_APPROVAL, DECLINED, WITH_WORKER } = BILL_STATUS;
 // Editing stops once proof is sent (decision 9).
 const EDITABLE = [WAITING_FOR_APPROVAL, DECLINED, WITH_WORKER];
-
-const notFound = () => new ApiError(404, 'NOT_FOUND', 'Bill not found');
-const invalidState = (message) => new ApiError(409, 'INVALID_STATE', message);
-
-// Row lock only: FOR UPDATE cannot lock the outer joins an include would add.
-async function lockBill(where, transaction) {
-  const bill = await Bill.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
-  if (!bill) throw notFound();
-  return bill;
-}
-
-async function view(id, transaction) {
-  const bill = await Bill.findByPk(id, {
-    include: [
-      { model: Card, as: 'card', attributes: ['name', 'last4'] },
-      { model: User, as: 'worker', attributes: ['id', 'name'] },
-    ],
-    transaction,
-  });
-  return serialize.bill(bill);
-}
-
-const history = (bill, fromStatus, ctx, reason, transaction) =>
-  BillStatusHistory.create(
-    { billId: bill.id, fromStatus, toStatus: bill.status, actorType: ctx.actor.type, actorId: ctx.actor.id, reason },
-    { transaction }
-  );
 
 // Charge rate copied from the card; repay due date = bank due date (decision 11).
 function amounts(amount, rateBps) {
