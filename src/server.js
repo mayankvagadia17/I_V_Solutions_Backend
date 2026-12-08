@@ -2,15 +2,18 @@ const env = require('./config/env'); // first: fails fast on bad config
 const logger = require('./utils/logger');
 const { sequelize } = require('./models');
 const app = require('./app');
+const jobs = require('./jobs');
 
 async function start() {
   await sequelize.authenticate();
   logger.info('Database connected');
 
   const server = app.listen(env.PORT, () => logger.info(`API listening on port ${env.PORT} (${env.NODE_ENV})`));
+  const scheduler = env.JOBS_ENABLED ? jobs.start() : null;
 
   const shutdown = (signal) => {
     logger.info(`${signal} received, shutting down`);
+    scheduler?.stop();
     server.close(async () => {
       await sequelize.close();
       logger.info('Shutdown complete');

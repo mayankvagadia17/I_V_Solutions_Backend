@@ -1,5 +1,6 @@
 // List helpers: the one list shape { data, page, pageSize, total }.
 const { Op } = require('sequelize');
+const { DAY_MS, indiaDayStart } = require('./time');
 
 // "-createdAt" → [['createdAt', 'DESC']]. `columns` maps an API sort field to a Sequelize order key.
 function order(sort, columns = {}) {
@@ -21,9 +22,6 @@ const userSearch = (search) =>
   search && { [Op.or]: [{ name: { [Op.iLike]: `%${likeEscape(search)}%` } }, { mobile: { [Op.like]: `${likeEscape(search)}%` } }] };
 
 // India-time dates from..to (both included, either optional) as a timestamp filter, or undefined.
-// India has no daylight saving, so a fixed +05:30 offset gives each day's bounds.
-const DAY_MS = 24 * 60 * 60 * 1000;
-const indiaDayStart = (date) => new Date(`${date}T00:00:00+05:30`);
 function indiaDateRange(from, to) {
   const range = {
     ...(from && { [Op.gte]: indiaDayStart(from) }),

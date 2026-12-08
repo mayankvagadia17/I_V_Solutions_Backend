@@ -18,7 +18,8 @@
     "admin:create": "node scripts/admin.js create",
     "admin:reset": "node scripts/admin.js reset",
     "admin:deactivate": "node scripts/admin.js deactivate",
-    "admin:activate": "node scripts/admin.js activate"
+    "admin:activate": "node scripts/admin.js activate",
+    "job": "node scripts/run-job.js"
   },
   "keywords": [],
   "author": "",
@@ -36,6 +37,7 @@
     "joi": "^18.3.2",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
+    "node-cron": "^4.6.0",
     "pg": "^8.23.1",
     "pg-hstore": "^2.3.4",
     "pino": "^10.4.0",
