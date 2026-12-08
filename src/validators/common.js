@@ -30,6 +30,7 @@ const twoDecimals = (value, helpers) =>
 
 // Money comes in as rupees (decision 16) and is turned into paise by the service.
 const rupees = Joi.number().min(0).max(1e9).custom(twoDecimals);
+const billAmount = rupees.greater(0);
 const percent = Joi.number().min(0).max(100).custom(twoDecimals);
 
 // Shared list query: page, pageSize (max 100), a whitelisted sort ("name" or "-name"), plus per-endpoint filters.
@@ -45,4 +46,4 @@ const listQuery = (sortFields, filters = {}, defaultSort = '-createdAt') =>
 
 const search = Joi.string().trim().min(1).max(100);
 
-module.exports = { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, percent, listQuery, search };
+module.exports = { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, billAmount, percent, listQuery, search };

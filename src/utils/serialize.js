@@ -20,14 +20,18 @@ const bill = (b) => ({
   cardId: b.cardId,
   ...(b.card && { card: { name: b.card.name, last4: b.card.last4 } }),
   workerId: b.workerId ?? null,
+  ...(b.worker && { worker: { id: b.worker.id, name: b.worker.name } }),
   status: b.status,
   taskStatus: b.taskStatus ?? null,
+  declineReason: b.declineReason ?? null,
   ...money('amount', b.amountPaise),
   chargeRateBps: b.chargeRateBps,
   ...money('charge', b.chargePaise),
   ...money('total', b.totalPaise),
   bankDueDate: b.bankDueDate,
   repayDueDate: b.repayDueDate,
+  approvedAt: b.approvedAt ?? null,
+  assignedAt: b.assignedAt ?? null,
   createdAt: b.createdAt,
 });
 
