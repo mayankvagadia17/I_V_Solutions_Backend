@@ -30,6 +30,7 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/i_v_solutions_ci
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/i_v_solutions_test
       JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+      SEED_PASSWORD: ci-seed-password
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -44,11 +45,24 @@ jobs:
           npx sequelize-cli db:migrate:undo:all
           npm run db:migrate
       - name: Seed and reconcile
-        env:
-          SEED_PASSWORD: ci-seed-password
         run: |
           npm run db:seed
           npm run wallet:reconcile
+      - name: Postman collection with newman against a running server
+        env:
+          PORT: 3000
+          JOBS_ENABLED: false
+          SIGNIN_RATE_LIMIT: 1000 # the run signs in 7 times; keep re-runs clear of the 10 / 15 min limit
+          UPLOAD_DIR: /tmp/ivs-uploads
+        run: |
+          npm run postman
+          node src/server.js > server.log 2>&1 &
+          for i in $(seq 1 50); do curl -fs localhost:3000/api/v1/ready && break; sleep 0.2; done
+          npm run postman:run -- --env-var adminPassword=$SEED_PASSWORD --env-var workerPassword=$SEED_PASSWORD --env-var customerPassword=$SEED_PASSWORD
+          npm run wallet:reconcile
+      - name: Server log on failure
+        if: failure()
+        run: cat server.log || true
       - run: npm run test:coverage
       - name: Audit production dependencies (fail on high or critical)
         run: npm audit --omit=dev --audit-level=high

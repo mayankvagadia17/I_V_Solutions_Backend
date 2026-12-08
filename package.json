@@ -19,7 +19,8 @@
     "admin:reset": "node scripts/admin.js reset",
     "admin:deactivate": "node scripts/admin.js deactivate",
     "admin:activate": "node scripts/admin.js activate",
-    "job": "node scripts/run-job.js"
+    "job": "node scripts/run-job.js",
+    "postman:run": "npx --yes newman@6 run docs/postman/i-v-solutions.postman_collection.json -e docs/postman/i-v-solutions.local.postman_environment.json --working-dir docs/postman"
   },
   "keywords": [],
   "author": "",
