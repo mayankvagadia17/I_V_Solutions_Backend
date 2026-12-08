@@ -7,7 +7,7 @@ const { uploadDir } = require('../../src/config/storage');
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 const JPG = Buffer.from('ffd8ffe000104a464946', 'hex');
-const sbi = { name: 'Hishab SBI Current', holderName: 'Suresh Mehta', upiId: 'Hishab@SBI', bankName: 'SBI', accountLast4: '7702', balance: 125000.5 };
+const sbi = { name: 'I V Solutions SBI Current', holderName: 'Suresh Mehta', upiId: 'IVSolutions@SBI', bankName: 'SBI', accountLast4: '7702', balance: 125000.5 };
 
 let admin;
 beforeEach(async () => {
@@ -31,7 +31,7 @@ describe('accounts CRUD', () => {
   it('creates an account: balance in rupees stored as paise, UPI lowercased, audited', async () => {
     const res = await call('post', '/accounts', sbi);
     expect(res.status).toBe(201);
-    expect(res.body.data).toMatchObject({ name: 'Hishab SBI Current', upiId: 'hishab@sbi', balancePaise: 12500050, balance: '₹1,25,000.50', status: 'active', qrUrl: null });
+    expect(res.body.data).toMatchObject({ name: 'I V Solutions SBI Current', upiId: 'ivsolutions@sbi', balancePaise: 12500050, balance: '₹1,25,000.50', status: 'active', qrUrl: null });
     expect(res.body.data).not.toHaveProperty('qrKey');
     expect((await db.Account.findByPk(res.body.data.id)).balancePaise).toBe(12500050);
     expect(await auditRows({ action: 'account.created' })).toHaveLength(1);
@@ -50,7 +50,7 @@ describe('accounts CRUD', () => {
 
   it('returns 409 UPI_TAKEN for a UPI ID already used', async () => {
     await call('post', '/accounts', sbi);
-    const res = await call('post', '/accounts', { ...sbi, name: 'Other', upiId: 'HISHAB@sbi' });
+    const res = await call('post', '/accounts', { ...sbi, name: 'Other', upiId: 'IVSOLUTIONS@sbi' });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('UPI_TAKEN');
   });

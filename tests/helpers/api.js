@@ -6,7 +6,7 @@ const app = require('../../src/app');
 const { db } = require('./db');
 const { issueToken } = require('../../src/services/auth');
 
-const PASSWORD = 'Hisab2026pass';
+const PASSWORD = 'Ivsol2026pass';
 const HASH = bcrypt.hashSync(PASSWORD, 4);
 let n = 0;
 

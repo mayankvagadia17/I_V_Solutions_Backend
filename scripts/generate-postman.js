@@ -40,7 +40,7 @@ const groups = {
     ['Reject payment', 'POST', `/admin/payments/${PAY}/reject`, 'Reject payment with a reason.', { reason: 'Amount received is ₹45,000.00, expected ₹45,908.00' }, { idem: true }],
     ['List accounts', 'GET', '/admin/accounts?status=active&sort=name&page=1&pageSize=20', 'Business accounts with manual balance and QR link. sort: name, createdAt.', null, { built: true }],
     ['Account detail', 'GET', `/admin/accounts/${ACC}`, 'Account with its 20 most recent transactions (worker proofs paid from it, customer payments to it).', null, { built: true }],
-    ['Create account', 'POST', '/admin/accounts', 'Add a business account (bank / UPI). 409 UPI_TAKEN for a UPI ID already used.', { name: 'Hishab SBI Current', holderName: 'Suresh Mehta', upiId: 'hishab@sbi', bankName: 'SBI', accountLast4: '7702', balance: 125000.0 }, { built: true, idem: true }],
+    ['Create account', 'POST', '/admin/accounts', 'Add a business account (bank / UPI). 409 UPI_TAKEN for a UPI ID already used.', { name: 'I V Solutions SBI Current', holderName: 'Suresh Mehta', upiId: 'ivsolutions@sbi', bankName: 'SBI', accountLast4: '7702', balance: 125000.0 }, { built: true, idem: true }],
     ['Update account', 'PATCH', `/admin/accounts/${ACC}`, 'Update account or set active/inactive. A balance change needs a reason and is audited with before/after.', { balance: 171908.45, reason: 'Bank statement 7 Dec' }, { built: true, idem: true }],
     ['Upload account QR', 'POST', `/admin/accounts/${ACC}/qr`, 'Upload or replace the UPI QR image (JPG/PNG/WEBP checked by content, max 5 MB).', null, { built: true, idem: true, form: [{ key: 'qr', type: 'file', src: [] }] }],
     ['Account QR image', 'GET', `/admin/accounts/${ACC}/qr`, 'The QR image itself. Private: admins only, never cached.', null, { built: true, test: 'image' }],
@@ -168,9 +168,9 @@ function request([name, method, p, desc, body, opts = {}]) {
 
 const collection = {
   info: {
-    name: 'Hishab Book API',
+    name: 'I V Solutions API',
     description:
-      'Hishab Book backend (/api/v1). See docs/backend_task.md. Requests marked [PLANNED] are not built yet. ' +
+      'I V Solutions backend (/api/v1). See docs/backend_task.md. Requests marked [PLANNED] are not built yet. ' +
       'Set adminPassword / workerPassword / customerPassword in the environment (the seed password locally), then run a sign-in request first.',
     schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
   },
@@ -196,7 +196,7 @@ const collection = {
 };
 
 const environment = {
-  name: 'Hishab Book – Local',
+  name: 'I V Solutions – Local',
   values: [
     { key: 'baseUrl', value: 'http://localhost:3000/api/v1', type: 'default', enabled: true },
     { key: 'adminToken', value: '', type: 'secret', enabled: true },
@@ -210,8 +210,8 @@ const environment = {
 };
 
 fs.mkdirSync(OUT, { recursive: true });
-fs.writeFileSync(path.join(OUT, 'hishab-book.postman_collection.json'), `${JSON.stringify(collection, null, 2)}\n`);
-fs.writeFileSync(path.join(OUT, 'hishab-book.local.postman_environment.json'), `${JSON.stringify(environment, null, 2)}\n`);
+fs.writeFileSync(path.join(OUT, 'i-v-solutions.postman_collection.json'), `${JSON.stringify(collection, null, 2)}\n`);
+fs.writeFileSync(path.join(OUT, 'i-v-solutions.local.postman_environment.json'), `${JSON.stringify(environment, null, 2)}\n`);
 
 for (const [g, list] of Object.entries(groups)) {
   const endpoints = new Set(list.map(([, m, p]) => `${m} ${p.split('?')[0]}`));

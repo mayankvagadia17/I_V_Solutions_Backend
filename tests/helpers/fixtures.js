@@ -15,7 +15,7 @@ async function customer(over = {}) {
 const card = (customerId, over = {}) =>
   db.Card.create({ customerId, name: 'HDFC Millennia', last4: '4821', chargeRateBps: 150, ...over });
 
-const account = (over = {}) => db.Account.create({ name: 'Hishab SBI Current', holderName: 'Suresh Mehta', ...over });
+const account = (over = {}) => db.Account.create({ name: 'I V Solutions SBI Current', holderName: 'Suresh Mehta', ...over });
 
 const bill = ({ customerId, cardId, createdBy }, over = {}) =>
   db.Bill.create({

@@ -25,8 +25,8 @@ describe('rate limits', () => {
 
 describe('CORS, headers and request ids', () => {
   it('allows listed browser origins and requests with no Origin (mobile apps)', async () => {
-    const allowed = await api().get('/api/v1/health').set('Origin', 'https://admin.hishabbook.test');
-    expect(allowed.headers['access-control-allow-origin']).toBe('https://admin.hishabbook.test');
+    const allowed = await api().get('/api/v1/health').set('Origin', 'https://admin.ivsolutions.test');
+    expect(allowed.headers['access-control-allow-origin']).toBe('https://admin.ivsolutions.test');
 
     const other = await api().get('/api/v1/health').set('Origin', 'https://evil.example');
     expect(other.headers['access-control-allow-origin']).toBeUndefined();

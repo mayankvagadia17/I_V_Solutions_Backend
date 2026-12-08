@@ -44,8 +44,8 @@ module.exports = {
       { id: ID.card2, customer_id: ID.customer2, name: 'ICICI Amazon Pay', last4: '7310', charge_rate_bps: 175, status: 'active', created_at: now, updated_at: now },
     ]);
     await queryInterface.bulkInsert('accounts', [
-      { id: ID.account1, name: 'Hishab SBI Current', holder_name: 'Suresh Mehta', bank_name: 'SBI', account_last4: '7702', upi_id: 'hishab@sbi', balance_paise: 0, status: 'active', created_at: now, updated_at: now },
-      { id: ID.account2, name: 'Hishab HDFC Savings', holder_name: 'Suresh Mehta', bank_name: 'HDFC', account_last4: '3391', upi_id: 'hishab.hdfc@hdfcbank', balance_paise: 0, status: 'active', created_at: now, updated_at: now },
+      { id: ID.account1, name: 'I V Solutions SBI Current', holder_name: 'Suresh Mehta', bank_name: 'SBI', account_last4: '7702', upi_id: 'ivsolutions@sbi', balance_paise: 0, status: 'active', created_at: now, updated_at: now },
+      { id: ID.account2, name: 'I V Solutions HDFC Savings', holder_name: 'Suresh Mehta', bank_name: 'HDFC', account_last4: '3391', upi_id: 'ivsolutions.hdfc@hdfcbank', balance_paise: 0, status: 'active', created_at: now, updated_at: now },
     ]);
   },
 
