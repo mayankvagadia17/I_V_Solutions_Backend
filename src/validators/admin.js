@@ -1,5 +1,5 @@
 const Joi = require('joi');
-const { mobile, password, name, idParam, status, last4, reason, date, rupees, percent, listQuery, search } = require('./common');
+const { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, billAmount, percent, listQuery, search } = require('./common');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_REPORT_DAYS = 366;
@@ -32,6 +32,10 @@ module.exports = {
 
   createCard: Joi.object({ name: cardName.required(), last4: last4.required(), chargePercent: percent.required() }),
   updateCard: Joi.object({ name: cardName, chargePercent: percent, status }).min(1),
+
+  createBill: Joi.object({ amount: billAmount.required(), bankDueDate: date.required() }),
+  editBill: Joi.object({ amount: billAmount, bankDueDate: date }).min(1),
+  changeWorker: Joi.object({ workerId: uuid.required() }),
 
   listAccounts: listQuery(['name', 'createdAt'], { status }, 'name'),
   createAccount: Joi.object({

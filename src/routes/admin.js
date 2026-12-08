@@ -11,6 +11,7 @@ const users = require('../controllers/admin/usersController');
 const customers = require('../controllers/admin/customersController');
 const workers = require('../controllers/admin/workersController');
 const accounts = require('../controllers/admin/accountsController');
+const bills = require('../controllers/admin/billsController');
 
 const router = Router();
 router.use(auth, requireRole(ROLES.ADMIN), requirePasswordChanged, idempotency());
@@ -25,6 +26,10 @@ router.get('/customers/:id', id, customers.get);
 router.patch('/customers/:id', id, validate(v.updateCustomer), customers.update);
 router.post('/customers/:id/cards', id, validate(v.createCard), customers.addCard);
 router.patch('/cards/:id', id, validate(v.updateCard), customers.updateCard);
+router.post('/cards/:id/bills', idempotency({ required: true }), id, validate(v.createBill), bills.create);
+
+router.patch('/bills/:id', id, validate(v.editBill), bills.edit);
+router.patch('/bills/:id/worker', idempotency({ required: true }), id, validate(v.changeWorker), bills.changeWorker);
 
 router.get('/workers', validate(v.listWorkers, 'query'), workers.list);
 router.post('/workers', validate(v.createUser), users.createWorker);
