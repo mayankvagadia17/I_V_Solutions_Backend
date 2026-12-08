@@ -1,0 +1,59 @@
+# API + PostgreSQL. Values come from .env in this folder (docs section 11, Deployment).
+#   docker compose up -d --build        database, then migrations, then the API
+#   docker compose run --rm api npm run admin:create -- --name "…" --mobile 98…
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://${POSTGRES_USER:-ivs}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-i_v_solutions}
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (at least 32 characters)}
+  JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+  BCRYPT_COST: 12
+  CORS_ORIGINS: ${CORS_ORIGINS:-}
+  TRUST_PROXY: ${TRUST_PROXY:-0}
+  SIGNIN_RATE_LIMIT: ${SIGNIN_RATE_LIMIT:-10}
+  API_RATE_LIMIT: ${API_RATE_LIMIT:-300}
+  PART_PAYMENTS_ENABLED: ${PART_PAYMENTS_ENABLED:-false}
+  JOBS_ENABLED: ${JOBS_ENABLED:-true}
+  # Push: put the service account JSON at ./secrets/firebase.json and set this to /run/secrets/firebase.json
+  FIREBASE_SERVICE_ACCOUNT_PATH: ${DOCKER_FIREBASE_PATH:-}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ivs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-i_v_solutions}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # Not published: only the API reaches it. Add "ports: [127.0.0.1:5433:5432]" for local inspection.
+
+  migrate:
+    build: { context: ., target: migrate }
+    environment: *app-env
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build: { context: ., target: runtime }
+    restart: unless-stopped
+    environment: *app-env
+    ports:
+      - "${API_PORT:-3000}:3000"
+    volumes:
+      - uploads:/app/uploads
+      - ./secrets:/run/secrets:ro
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    stop_grace_period: 15s # the API force-exits after 10s itself
+
+volumes:
+  db-data:
+  uploads:

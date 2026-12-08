@@ -9,6 +9,9 @@ node_modules/
 *.key
 *serviceAccount*.json
 *firebase-adminsdk*.json
+# Mounted into the API container read-only (docker-compose.yml)
+secrets/*
+!secrets/.gitkeep
 
 # Test output
 coverage/

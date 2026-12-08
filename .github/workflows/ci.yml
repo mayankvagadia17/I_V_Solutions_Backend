@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: i_v_solutions_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/i_v_solutions_ci
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/i_v_solutions_test
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # npm install, not ci: package-lock.json is not committed.
+      - run: npm install --no-audit --no-fund
+      - run: npm run lint
+      - name: Migrate up, all the way down, and up again
+        run: |
+          npm run db:migrate
+          npx sequelize-cli db:migrate:undo:all
+          npm run db:migrate
+      - name: Seed and reconcile
+        env:
+          SEED_PASSWORD: ci-seed-password
+        run: |
+          npm run db:seed
+          npm run wallet:reconcile
+      - run: npm run test:coverage
+      - name: Audit production dependencies (fail on high or critical)
+        run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      POSTGRES_PASSWORD: ci-postgres-password
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and start the stack
+        run: docker compose up -d --build --wait api
+      - name: Ready check
+        run: curl -fsS http://localhost:3000/api/v1/ready
+      - name: Runs as a non-root user
+        run: test "$(docker compose exec -T api id -u)" != "0"
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down -v
