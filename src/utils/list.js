@@ -20,4 +20,16 @@ const likeEscape = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 const userSearch = (search) =>
   search && { [Op.or]: [{ name: { [Op.iLike]: `%${likeEscape(search)}%` } }, { mobile: { [Op.like]: `${likeEscape(search)}%` } }] };
 
-module.exports = { order, pageOptions, listResult, userSearch };
+// India-time dates from..to (both included, either optional) as a timestamp filter, or undefined.
+// India has no daylight saving, so a fixed +05:30 offset gives each day's bounds.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const indiaDayStart = (date) => new Date(`${date}T00:00:00+05:30`);
+function indiaDateRange(from, to) {
+  const range = {
+    ...(from && { [Op.gte]: indiaDayStart(from) }),
+    ...(to && { [Op.lt]: new Date(indiaDayStart(to).getTime() + DAY_MS) }),
+  };
+  return Reflect.ownKeys(range).length ? range : undefined;
+}
+
+module.exports = { order, pageOptions, listResult, userSearch, indiaDateRange };

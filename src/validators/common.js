@@ -57,7 +57,14 @@ const pastMoment = Joi.date().iso().custom((v, h) => (v.getTime() <= Date.now() 
 const dateRange = (schema) => schema.keys({ from: date, to: date }).custom((v, h) =>
   v.from && v.to && v.to < v.from ? h.message({ custom: '"to" must be on or after "from"' }) : v);
 
+const billStatus = Joi.string().valid('waiting_for_approval', 'declined', 'with_worker', 'proof_to_review', 'due', 'overdue', 'paid');
+const month = Joi.string().pattern(/^\d{4}-(0[1-9]|1[0-2])$/).messages({ 'string.pattern.base': '"{#label}" must be YYYY-MM' });
+const BILL_SORT = ['createdAt', 'bankDueDate', 'repayDueDate', 'total'];
+
+// Own alerts, newest first; ?unread=true for unread only.
+const alertsQuery = listQuery(['createdAt'], { unread: Joi.boolean() }, '-createdAt');
+
 // For actions that take no body (approve): anything sent is an unknown field.
 const noBody = Joi.object({});
 
-module.exports = { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, billAmount, percent, listQuery, search, referenceId, pastMoment, dateRange, noBody };
+module.exports = { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, billAmount, percent, listQuery, search, referenceId, pastMoment, dateRange, noBody, billStatus, month, BILL_SORT, alertsQuery };

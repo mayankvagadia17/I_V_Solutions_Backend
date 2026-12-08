@@ -21,6 +21,7 @@ const bill = (b) => ({
   ...(b.card && { card: { name: b.card.name, last4: b.card.last4 } }),
   workerId: b.workerId ?? null,
   ...(b.worker && { worker: { id: b.worker.id, name: b.worker.name } }),
+  ...(b.customer?.user && { customer: { id: b.customerId, name: b.customer.user.name, mobile: b.customer.user.mobile } }),
   status: b.status,
   taskStatus: b.taskStatus ?? null,
   declineReason: b.declineReason ?? null,
@@ -126,4 +127,35 @@ const walletEntry = (e) => ({
   createdAt: e.createdAt,
 });
 
-module.exports = { money, card, bill, account, task, proof, adminProof, payment, adminPayment, payAccount, walletEntry };
+// A customer's view of their own bill: no worker or task details.
+const customerBill = (b) => {
+  const { workerId, worker, customer, taskStatus, ...rest } = bill(b); // eslint-disable-line no-unused-vars
+  return rest;
+};
+
+const notification = (n) => ({
+  id: n.id,
+  type: n.type,
+  title: n.title,
+  body: n.body,
+  data: n.data,
+  read: Boolean(n.readAt),
+  readAt: n.readAt ?? null,
+  createdAt: n.createdAt,
+});
+
+const auditLog = (a) => ({
+  id: a.id,
+  actorType: a.actorType,
+  actor: a.actor ? { id: a.actor.id, name: a.actor.name, role: a.actor.role } : null,
+  action: a.action,
+  entityType: a.entityType,
+  entityId: a.entityId,
+  before: a.before,
+  after: a.after,
+  reason: a.reason ?? null,
+  requestId: a.requestId ?? null,
+  createdAt: a.createdAt,
+});
+
+module.exports = { money, card, bill, account, task, proof, adminProof, payment, adminPayment, payAccount, walletEntry, notification, auditLog, customerBill };

@@ -1,8 +1,10 @@
 const Joi = require('joi');
-const { uuid, idParam, billAmount, listQuery, referenceId, pastMoment, dateRange } = require('./common');
+const { uuid, idParam, billAmount, listQuery, referenceId, pastMoment, dateRange, alertsQuery, noBody } = require('./common');
 
 module.exports = {
   idParam,
+  noBody,
+  alerts: alertsQuery,
   listTasks: listQuery(['bankDueDate', 'assignedAt'], { status: Joi.string().valid('to_pay', 'proof_sent', 'rejected') }, 'bankDueDate'),
   history: dateRange(listQuery(['reviewedAt'], {}, '-reviewedAt')),
   // Multipart text fields: joi converts amount and paidAt from strings.

@@ -1,5 +1,5 @@
 const Joi = require('joi');
-const { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, billAmount, percent, listQuery, search, noBody } = require('./common');
+const { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, billAmount, percent, listQuery, search, noBody, billStatus, month, BILL_SORT, alertsQuery, dateRange } = require('./common');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_REPORT_DAYS = 366;
@@ -32,6 +32,16 @@ module.exports = {
 
   createCard: Joi.object({ name: cardName.required(), last4: last4.required(), chargePercent: percent.required() }),
   updateCard: Joi.object({ name: cardName, chargePercent: percent, status }).min(1),
+
+  listBills: listQuery(BILL_SORT, { status: billStatus, customerId: uuid, workerId: uuid, cardId: uuid, month, unassigned: Joi.boolean() }),
+  alerts: alertsQuery,
+  auditLog: dateRange(listQuery(['createdAt'], {
+    entityType: Joi.string().valid('user', 'card', 'account', 'bill', 'worker_proof', 'customer_payment'),
+    entityId: uuid,
+    actorId: uuid,
+    actorType: Joi.string().valid('admin', 'customer', 'worker', 'system'),
+    action: Joi.string().max(60).pattern(/^[a-z_]+\.[a-z_]+$/),
+  })),
 
   createBill: Joi.object({ amount: billAmount.required(), bankDueDate: date.required() }),
   editBill: Joi.object({ amount: billAmount, bankDueDate: date }).min(1),

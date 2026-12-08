@@ -1,6 +1,9 @@
 // Saves in-app notifications inside the caller's transaction, so they commit with the change.
 // ponytail: rows only for now; Phase 8 adds the FCM push after commit.
 const { User, Notification } = require('../../models');
+const ApiError = require('../../utils/ApiError');
+const { order, pageOptions, listResult } = require('../../utils/list');
+const serialize = require('../../utils/serialize');
 const { ROLES, ACCOUNT_STATUS } = require('../../utils/constants');
 
 // to: one user id or an array. data.screen tells the app which screen to open.
@@ -16,4 +19,27 @@ async function notifyAdmins(message, transaction) {
   return notify(admins.map((a) => a.id), message, transaction);
 }
 
-module.exports = { notify, notifyAdmins };
+// The signed-in user's own alerts, newest first, plus how many are unread.
+async function list(userId, query) {
+  const where = { userId, ...(query.unread && { readAt: null }) };
+  const [{ rows, count }, unreadCount] = await Promise.all([
+    Notification.findAndCountAll({ where, order: [...order(query.sort), ['id', 'DESC']], ...pageOptions(query) }),
+    Notification.count({ where: { userId, readAt: null } }),
+  ]);
+  return { ...listResult(query, rows, count, serialize.notification), unreadCount };
+}
+
+// Marking an alert read twice keeps the first time. Another user's alert is a 404.
+async function markRead(userId, id) {
+  const n = await Notification.findOne({ where: { id, userId } });
+  if (!n) throw new ApiError(404, 'NOT_FOUND', 'Alert not found');
+  if (!n.readAt) await n.update({ readAt: new Date() });
+  return serialize.notification(n);
+}
+
+async function markAllRead(userId) {
+  const [updated] = await Notification.update({ readAt: new Date() }, { where: { userId, readAt: null } });
+  return { updated };
+}
+
+module.exports = { notify, notifyAdmins, list, markRead, markAllRead };

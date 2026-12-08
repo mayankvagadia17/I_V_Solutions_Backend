@@ -9,6 +9,8 @@ const { ROLES } = require('../utils/constants');
 const v = require('../validators/customer');
 const bills = require('../controllers/customer/billsController');
 const pay = require('../controllers/customer/paymentsController');
+const home = require('../controllers/customer/homeController');
+const alerts = require('../controllers/alertsController');
 
 const router = Router();
 router.use(auth, requireRole(ROLES.CUSTOMER), requirePasswordChanged, idempotency());
@@ -16,6 +18,14 @@ router.use(auth, requireRole(ROLES.CUSTOMER), requirePasswordChanged, idempotenc
 const id = validate(v.idParam, 'params');
 const keyed = idempotency({ required: true });
 
+router.get('/home', home.home);
+router.get('/profile', home.profile);
+router.get('/alerts', validate(v.alerts, 'query'), alerts.list);
+router.post('/alerts/read-all', validate(v.noBody), alerts.readAll);
+router.post('/alerts/:id/read', id, validate(v.noBody), alerts.read);
+
+router.get('/bills', validate(v.listBills, 'query'), bills.list);
+router.get('/bills/:id', id, bills.get);
 router.post('/bills', keyed, validate(v.addBill), bills.add);
 router.post('/bills/:id/approve', keyed, id, validate(v.noBody), bills.approve);
 router.post('/bills/:id/decline', keyed, id, validate(v.declineBill), bills.decline);
@@ -25,7 +35,5 @@ router.get('/bills/:id/pay', id, pay.screen);
 router.post('/bills/:id/payments', id, ...uploadImage('screenshot'), validate(v.submitPayment), keyed, pay.submit);
 router.get('/accounts/:id/qr', id, pay.accountQr);
 router.get('/wallet', validate(v.wallet, 'query'), pay.wallet);
-
-// TODO: home, bill lists and detail, alerts, profile (Phase 7).
 
 module.exports = router;

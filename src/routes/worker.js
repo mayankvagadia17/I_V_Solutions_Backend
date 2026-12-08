@@ -8,6 +8,8 @@ const { uploadImage } = require('../middlewares/upload');
 const { ROLES } = require('../utils/constants');
 const v = require('../validators/worker');
 const tasks = require('../controllers/worker/tasksController');
+const profile = require('../controllers/worker/profileController');
+const alerts = require('../controllers/alertsController');
 
 const router = Router();
 router.use(auth, requireRole(ROLES.WORKER), requirePasswordChanged, idempotency());
@@ -20,6 +22,9 @@ router.get('/tasks/:id', id, tasks.get);
 router.post('/tasks/:id/proof', id, ...uploadImage('screenshot'), validate(v.submitProof), idempotency({ required: true }), tasks.submitProof);
 router.get('/history', validate(v.history, 'query'), tasks.history);
 
-// TODO: worker alerts and profile (Phase 7).
+router.get('/profile', profile.profile);
+router.get('/alerts', validate(v.alerts, 'query'), alerts.list);
+router.post('/alerts/read-all', validate(v.noBody), alerts.readAll);
+router.post('/alerts/:id/read', id, validate(v.noBody), alerts.read);
 
 module.exports = router;

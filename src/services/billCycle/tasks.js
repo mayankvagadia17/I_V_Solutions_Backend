@@ -1,9 +1,8 @@
 // Worker reads: own tasks and own finished work. Every query is filtered by the worker's id.
-const { Op } = require('sequelize');
 const { sequelize, User, Customer, Card, Bill, WorkerProof } = require('../../models');
 const ApiError = require('../../utils/ApiError');
 const { OPEN_TASK_STATUSES, PROOF_STATUS } = require('../../utils/constants');
-const { order, pageOptions, listResult } = require('../../utils/list');
+const { order, pageOptions, listResult, indiaDateRange } = require('../../utils/list');
 const serialize = require('../../utils/serialize');
 
 // The reason the admin gave when rejecting this worker's latest proof for the bill.
@@ -41,18 +40,11 @@ async function get(workerId, billId, transaction) {
   return serialize.task(bill);
 }
 
-// India time has no daylight saving, so a fixed offset gives the day's bounds.
-const dayStart = (date) => new Date(`${date}T00:00:00+05:30`);
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 // Finished work: this worker's approved proofs, by review time.
 async function history(workerId, query) {
-  const reviewedAt = {
-    ...(query.from && { [Op.gte]: dayStart(query.from) }),
-    ...(query.to && { [Op.lt]: new Date(dayStart(query.to).getTime() + DAY_MS) }),
-  };
+  const reviewedAt = indiaDateRange(query.from, query.to);
   const { rows, count } = await WorkerProof.findAndCountAll({
-    where: { workerId, status: PROOF_STATUS.APPROVED, ...(Reflect.ownKeys(reviewedAt).length && { reviewedAt }) },
+    where: { workerId, status: PROOF_STATUS.APPROVED, ...(reviewedAt && { reviewedAt }) },
     include: [{ model: Bill, as: 'bill', include: billIncludes() }],
     order: [...order(query.sort), ['id', 'ASC']],
     ...pageOptions(query),

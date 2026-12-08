@@ -175,4 +175,4 @@ async function readScreenshot(paymentId) {
   return storage.read(payment.screenshotKey);
 }
 
-module.exports = { settings, payScreen, readAccountQr, submit, list, approve, reject, readScreenshot };
+module.exports = { settings, stillOwed, payScreen, readAccountQr, submit, list, approve, reject, readScreenshot };

@@ -14,11 +14,19 @@ const accounts = require('../controllers/admin/accountsController');
 const bills = require('../controllers/admin/billsController');
 const proofs = require('../controllers/admin/proofsController');
 const payments = require('../controllers/admin/paymentsController');
+const home = require('../controllers/admin/homeController');
+const alerts = require('../controllers/alertsController');
 
 const router = Router();
 router.use(auth, requireRole(ROLES.ADMIN), requirePasswordChanged, idempotency());
 
 const id = validate(v.idParam, 'params');
+
+router.get('/home', home.home);
+router.get('/audit-log', validate(v.auditLog, 'query'), home.auditLog);
+router.get('/alerts', validate(v.alerts, 'query'), alerts.list);
+router.post('/alerts/read-all', validate(v.noBody), alerts.readAll);
+router.post('/alerts/:id/read', id, validate(v.noBody), alerts.read);
 
 router.post('/users/:id/reset-password', id, validate(v.resetPassword), users.resetPassword);
 
@@ -30,6 +38,8 @@ router.post('/customers/:id/cards', id, validate(v.createCard), customers.addCar
 router.patch('/cards/:id', id, validate(v.updateCard), customers.updateCard);
 router.post('/cards/:id/bills', idempotency({ required: true }), id, validate(v.createBill), bills.create);
 
+router.get('/bills', validate(v.listBills, 'query'), bills.list);
+router.get('/bills/:id', id, bills.get);
 router.patch('/bills/:id', id, validate(v.editBill), bills.edit);
 router.patch('/bills/:id/worker', idempotency({ required: true }), id, validate(v.changeWorker), bills.changeWorker);
 

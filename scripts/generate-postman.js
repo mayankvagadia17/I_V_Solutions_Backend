@@ -5,8 +5,8 @@ const path = require('path');
 
 const OUT = path.resolve(__dirname, '../docs/postman');
 const PLACEHOLDER_ID = '00000000-0000-4000-8000-000000000001';
-const ID_VARS = ['customerId', 'cardId', 'billId', 'proofId', 'paymentId', 'accountId', 'workerId', 'taskId', 'userId'];
-const [CUS, CARD, BILL, PROOF, PAY, ACC, WRK, TASK, USER] = ID_VARS.map((v) => `{{${v}}}`);
+const ID_VARS = ['customerId', 'cardId', 'billId', 'proofId', 'paymentId', 'accountId', 'workerId', 'taskId', 'userId', 'alertId'];
+const [CUS, CARD, BILL, PROOF, PAY, ACC, WRK, TASK, USER, ALERT] = ID_VARS.map((v) => `{{${v}}}`);
 const IDEM = { key: 'Idempotency-Key', value: '{{$guid}}', description: 'New UUID per user action; reuse it on retry' };
 
 // [name, method, path, description, body?, opts?]  opts: { built, idem, form, signIn, health, test }
@@ -20,7 +20,7 @@ const groups = {
     ['Register push token', 'POST', '/auth/push-token', 'Register this device for FCM push (last signed-in token).', { token: '<fcm-device-token>', platform: 'android' }, { built: true, idem: true }],
   ],
   Admin: [
-    ['Home summary', 'GET', '/admin/home', 'Counts per bill status, items to review, total owed.'],
+    ['Home summary', 'GET', '/admin/home', 'Needs action (proofs, payments, bills without a worker, declined), bills per status, pending (owed), given out, received, profit, overdue.', null, { built: true }],
     ['List customers', 'GET', '/admin/customers?search=Ramesh&status=active&sort=-createdAt&page=1&pageSize=20', 'Search (name or mobile start) and list customers with amount owed. sort: name, createdAt, walletBalance (prefix - for descending).', null, { built: true }],
     ['Create customer', 'POST', '/admin/customers', 'Create a customer with a temporary password (must change at first sign-in).', { name: 'Kavita Joshi', mobile: '9812345670', tempPassword: '<temp-password>' }, { built: true, idem: true }],
     ['Customer detail', 'GET', `/admin/customers/${CUS}`, 'Customer with cards, recent bills and wallet balance.', null, { built: true }],
@@ -28,8 +28,8 @@ const groups = {
     ['Add card', 'POST', `/admin/customers/${CUS}/cards`, 'Add a card: name and last 4 digits only. 409 CARD_EXISTS for a duplicate.', { name: 'HDFC Millennia', last4: '4821', chargePercent: 1.5 }, { built: true, idem: true }],
     ['Update card', 'PATCH', `/admin/cards/${CARD}`, 'Change card name, charge % or status (audited). A new % applies to bills created afterwards.', { chargePercent: 1.75 }, { built: true, idem: true }],
     ['Create first bill', 'POST', `/admin/cards/${CARD}/bills`, 'First bill for a card: charge rate copied from the card, repay date = bank due date. Waits for the customer; notifies them.', { amount: 45230.0, bankDueDate: '2026-12-20' }, { built: true, idem: true }],
-    ['List bills', 'GET', '/admin/bills?status=with_worker&page=1&pageSize=20', 'List bills filtered by status, customer, worker or month.'],
-    ['Bill detail', 'GET', `/admin/bills/${BILL}`, 'Bill with task, proofs, payments and history.'],
+    ['List bills', 'GET', '/admin/bills?status=with_worker&sort=-createdAt&page=1&pageSize=20', 'Filters: status, customerId, workerId, cardId, month (YYYY-MM of bank due date), unassigned=true. sort: createdAt, bankDueDate, repayDueDate, total.', null, { built: true }],
+    ['Bill detail', 'GET', `/admin/bills/${BILL}`, 'Bill with customer, worker, amount still owed, every proof and payment (with screenshot links) and the status history.', null, { built: true }],
     ['Edit bill', 'PATCH', `/admin/bills/${BILL}`, 'Edit amount or due date. Only an amount change after approval sends it back for customer approval (task cancelled); any edit of a declined bill sends it back. 409 INVALID_STATE once proof is sent.', { amount: 46100.0, bankDueDate: '2026-12-22' }, { built: true, idem: true }],
     ['Change worker', 'PATCH', `/admin/bills/${BILL}/worker`, 'Give a with_worker bill to another active worker (or assign one left without a worker). New task starts at to_pay; both workers notified.', { workerId: WRK }, { built: true, idem: true }],
     ['Proofs to review', 'GET', '/admin/proofs?status=submitted&sort=createdAt&page=1&pageSize=20', 'Worker proofs by status (submitted by default), oldest first, with worker, account, bill and a private screenshot link.', null, { built: true }],
@@ -51,13 +51,15 @@ const groups = {
     ['Update worker', 'PATCH', `/admin/workers/${WRK}`, 'Edit name, mobile or status (audited). 409 WORKER_HAS_OPEN_TASKS when deactivating a worker with open tasks.', { status: 'inactive' }, { built: true, idem: true }],
     ['Reset user password', 'POST', `/admin/users/${USER}/reset-password`, 'Forgot password: set a temporary password for a worker or customer; revokes their tokens.', { tempPassword: '<temp-password>' }, { built: true, idem: true }],
     ['Worker report', 'GET', `/admin/workers/${WRK}/report?from=2026-11-01&to=2026-11-30`, 'India-time date range (max 366 days): tasks done, amount paid, rejections, average hours to proof, open tasks.', null, { built: true }],
-    ['Alerts', 'GET', '/admin/alerts?page=1&pageSize=20', 'Admin notifications.'],
-    ['Audit log', 'GET', '/admin/audit-log?entityType=bill&page=1&pageSize=50', 'Read-only audit trail.'],
+    ['Alerts', 'GET', '/admin/alerts?unread=false&page=1&pageSize=20', 'Own alerts, newest first, with unreadCount. ?unread=true for unread only.', null, { built: true }],
+    ['Mark alert read', 'POST', `/admin/alerts/${ALERT}/read`, 'Mark one own alert read (repeat keeps the first read time).', null, { built: true }],
+    ['Mark all alerts read', 'POST', '/admin/alerts/read-all', 'Mark every own unread alert read; returns how many.', null, { built: true }],
+    ['Audit log', 'GET', '/admin/audit-log?entityType=bill&from=2026-12-01&to=2026-12-31&page=1&pageSize=50', 'Read-only audit trail, newest first. Filters: entityType, entityId, actorId, actorType, action, from/to (India-time dates).', null, { built: true }],
   ],
   Customer: [
-    ['Home summary', 'GET', '/customer/home', 'Amount owed, bills to approve, next due bill.'],
-    ['List bills', 'GET', '/customer/bills?status=due&page=1&pageSize=20', 'Own bills by status.'],
-    ['Bill detail', 'GET', `/customer/bills/${BILL}`, 'Own bill with card (name, last 4) and payments.'],
+    ['Home summary', 'GET', '/customer/home', 'Amount owed, bills to approve, bills in progress, next bill to pay, overdue, unread alerts.', null, { built: true }],
+    ['List bills', 'GET', '/customer/bills?status=due&page=1&pageSize=20', 'Own bills. Filters: status, cardId. sort: createdAt, bankDueDate, repayDueDate, total.', null, { built: true }],
+    ['Bill detail', 'GET', `/customer/bills/${BILL}`, 'Own bill with card (name, last 4), amount still owed and own payments.', null, { built: true }],
     ['Approve bill', 'POST', `/customer/bills/${BILL}/approve`, 'Approve a waiting bill; the worker with the fewest open tasks is assigned in the same transaction. No active worker: stays with_worker unassigned and the admin is alerted.', null, { built: true, idem: true }],
     ['Decline bill', 'POST', `/customer/bills/${BILL}/decline`, 'Decline a waiting bill with a reason; the admin is alerted.', { reason: 'Amount is wrong, statement shows ₹42,180.00' }, { built: true, idem: true }],
     ["Add this month's bill", 'POST', '/customer/bills', "Add this month's bill for an own active card: amount and bank due date only. Counts as approval and is auto-assigned at once.", { cardId: CARD, amount: 38750.5, bankDueDate: '2027-01-18' }, { built: true, idem: true }],
@@ -74,8 +76,10 @@ const groups = {
       ],
     }],
     ['Wallet', 'GET', '/customer/wallet?page=1&pageSize=20', 'Balance owed and the ledger, newest first: + bill paid for you, − payment received.', null, { built: true }],
-    ['Alerts', 'GET', '/customer/alerts?page=1&pageSize=20', 'Own notifications.'],
-    ['Profile', 'GET', '/customer/profile', 'Name, mobile and cards (name, last 4, charge %).'],
+    ['Alerts', 'GET', '/customer/alerts?unread=false&page=1&pageSize=20', 'Own alerts, newest first, with unreadCount. ?unread=true for unread only.', null, { built: true }],
+    ['Mark alert read', 'POST', `/customer/alerts/${ALERT}/read`, 'Mark one own alert read (repeat keeps the first read time).', null, { built: true }],
+    ['Mark all alerts read', 'POST', '/customer/alerts/read-all', 'Mark every own unread alert read; returns how many.', null, { built: true }],
+    ['Profile', 'GET', '/customer/profile', 'Name, mobile and cards (name, last 4, charge %, status). Read-only.', null, { built: true }],
   ],
   Worker: [
     ['List tasks', 'GET', '/worker/tasks?status=to_pay&sort=bankDueDate&page=1&pageSize=20', 'Own open tasks (to_pay, proof_sent, rejected), earliest bank due date first. sort: bankDueDate, assignedAt.', null, { built: true }],
@@ -93,8 +97,10 @@ const groups = {
       ],
     }],
     ['History', 'GET', '/worker/history?from=2026-11-01&to=2026-11-30&page=1&pageSize=20', 'Own approved proofs by review time; from/to are India-time dates (optional).', null, { built: true }],
-    ['Alerts', 'GET', '/worker/alerts?page=1&pageSize=20', 'Own notifications.'],
-    ['Profile', 'GET', '/worker/profile', 'Name, mobile and task counts.'],
+    ['Alerts', 'GET', '/worker/alerts?unread=false&page=1&pageSize=20', 'Own alerts, newest first, with unreadCount. ?unread=true for unread only.', null, { built: true }],
+    ['Mark alert read', 'POST', `/worker/alerts/${ALERT}/read`, 'Mark one own alert read (repeat keeps the first read time).', null, { built: true }],
+    ['Mark all alerts read', 'POST', '/worker/alerts/read-all', 'Mark every own unread alert read; returns how many.', null, { built: true }],
+    ['Profile', 'GET', '/worker/profile', 'Name, mobile and counts: to pay, proof sent, rejected, open, done. Read-only.', null, { built: true }],
   ],
   Health: [['Health check', 'GET', '/health', 'Status, uptime and DB check.', null, { built: true, health: true }]],
 };
@@ -175,7 +181,7 @@ const collection = {
   info: {
     name: 'I V Solutions API',
     description:
-      'I V Solutions backend (/api/v1). See docs/backend_task.md. Requests marked [PLANNED] are not built yet. ' +
+      'I V Solutions backend (/api/v1). See docs/backend_task.md. ' +
       'Set adminPassword / workerPassword / customerPassword in the environment (the seed password locally), then run a sign-in request first.',
     schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
   },
