@@ -106,7 +106,7 @@ async function list(query) {
         as: 'bill',
         include: [
           { model: Card, as: 'card', attributes: ['name', 'last4'] },
-          { model: Customer, as: 'customer', attributes: ['userId'], include: [{ model: User, as: 'user', attributes: ['name'] }] },
+          { model: Customer, as: 'customer', attributes: ['userId', 'walletBalancePaise'], include: [{ model: User, as: 'user', attributes: ['name'] }] },
         ],
       },
     ],

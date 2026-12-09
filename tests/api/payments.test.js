@@ -140,7 +140,7 @@ describe('admin payment review', () => {
     const res = await call('get', '/admin/payments');
     expect(res.body).toMatchObject({ total: 1 });
     expect(res.body.data[0]).toMatchObject({
-      id: p.id, account: { id: account.id }, bill: { totalPaise: 4590800, status: 'due', card: { last4: '4821' }, customer: { name: 'Ramesh Patel' } },
+      id: p.id, account: { id: account.id }, bill: { totalPaise: 4590800, status: 'due', card: { last4: '4821' }, customer: { name: 'Ramesh Patel', walletBalancePaise: 4590800, walletBalance: '₹45,908.00' } },
       screenshotUrl: `/api/v1/admin/payments/${p.id}/screenshot`,
     });
     expect((await call('get', '/admin/payments?status=verified')).body.total).toBe(0);

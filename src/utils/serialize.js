@@ -87,6 +87,12 @@ const proof = (p) => ({
 
 const adminProof = (p) => ({ ...proof(p), screenshotUrl: `/api/v1/admin/proofs/${p.id}/screenshot` });
 
+// Admin review lists also load the wallet balance: what the customer owes now, before this payment.
+const paymentCustomer = (c) => ({
+  name: c?.user?.name ?? null,
+  ...(c?.walletBalancePaise !== undefined && money('walletBalance', c.walletBalancePaise)),
+});
+
 // The screenshot key never leaves the API; admins open it through screenshotUrl.
 const payment = (p) => ({
   id: p.id,
@@ -94,7 +100,7 @@ const payment = (p) => ({
   customerId: p.customerId,
   accountId: p.accountId,
   ...(p.account && { account: { id: p.account.id, name: p.account.name } }),
-  ...(p.bill && { bill: { ...money('total', p.bill.totalPaise), status: p.bill.status, repayDueDate: p.bill.repayDueDate, card: cardOf(p.bill), customer: { name: p.bill.customer?.user?.name ?? null } } }),
+  ...(p.bill && { bill: { ...money('total', p.bill.totalPaise), status: p.bill.status, repayDueDate: p.bill.repayDueDate, card: cardOf(p.bill), customer: paymentCustomer(p.bill.customer) } }),
   ...money('amount', p.amountPaise),
   referenceId: p.referenceId,
   status: p.status,
