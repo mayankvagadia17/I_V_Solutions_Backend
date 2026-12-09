@@ -32,3 +32,6 @@ npm-debug.log*
 package-lock.json
 .env.example
 /docs
+
+# Database backups from npm run docker:backup
+backups/
