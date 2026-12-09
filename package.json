@@ -22,7 +22,7 @@
     "job": "node scripts/run-job.js",
     "postman:run": "npx --yes newman@6 run docs/postman/i-v-solutions.postman_collection.json -e docs/postman/i-v-solutions.local.postman_environment.json --working-dir docs/postman",
     "docker:up": "docker compose up -d --build --wait api",
-    "docker:deploy": "docker compose build && docker compose run --rm migrate && docker compose up -d --wait api",
+    "docker:deploy": "docker compose up -d --wait db && npm run -s docker:backup && docker compose build && docker compose run --rm migrate && docker compose up -d --wait api",
     "docker:down": "docker compose down",
     "docker:ps": "docker compose ps",
     "docker:logs": "docker compose logs -f --tail=200 api",

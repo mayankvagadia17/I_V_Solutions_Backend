@@ -57,6 +57,10 @@ services:
       migrate: { condition: service_completed_successfully }
     stop_grace_period: 15s # the API force-exits after 10s itself
 
+# Data lives here and survives up, deploy, down and image rebuilds. Fixed names, so a renamed or
+# re-cloned folder still finds the same data. Only "docker compose down -v" or "docker volume rm" deletes it.
 volumes:
   db-data:
+    name: i_v_solutions_backend_db-data
   uploads:
+    name: i_v_solutions_backend_uploads
