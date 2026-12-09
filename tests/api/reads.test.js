@@ -58,7 +58,7 @@ describe('GET /admin/home', () => {
 });
 
 describe('admin bills', () => {
-  it('lists with filters (status, customer, worker, card, month, unassigned), sort and paging', async () => {
+  it('lists with filters (status, customer, worker, card, month, unassigned, search), sort and paging', async () => {
     const other = await makeUser('customer');
     const otherCard = await fx.card(other.id, { name: 'ICICI Amazon Pay', last4: '7310' });
     const a = await billFor({ status: 'with_worker', workerId: worker.id, taskStatus: 'to_pay', bankDueDate: '2026-11-05', repayDueDate: '2026-11-05' });
@@ -79,6 +79,13 @@ describe('admin bills', () => {
     expect(await ids('unassigned=true')).toEqual([b.id]);
     expect(await ids('sort=bankDueDate')).toEqual([a.id, b.id, c.id]);
     expect(await ids('sort=total&pageSize=1')).toEqual([b.id]);
+    // search: name part (any case), start of mobile, card last 4; combines with other filters
+    expect((await ids('search=ramesh')).sort()).toEqual([a.id, b.id].sort());
+    expect((await ids('search=9988')).sort()).toEqual([a.id, b.id].sort());
+    expect(await ids(`search=${otherCard.last4}`)).toEqual([c.id]);
+    expect(await ids('search=ramesh&month=2026-12')).toEqual([b.id]);
+    expect(await ids('search=%25')).toEqual([]);
+    expect((await get('/admin/bills?search=ramesh&pageSize=1')).body).toMatchObject({ total: 2, data: [expect.anything()] });
 
     for (const q of ['status=open', 'month=2026-13', 'sort=amount', 'customerId=1', 'pageSize=500']) expect((await get(`/admin/bills?${q}`)).status).toBe(400);
     expect((await get('/admin/bills', worker)).status).toBe(403);

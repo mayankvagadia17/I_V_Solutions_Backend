@@ -33,7 +33,7 @@ module.exports = {
   createCard: Joi.object({ name: cardName.required(), last4: last4.required(), chargePercent: percent.required() }),
   updateCard: Joi.object({ name: cardName, chargePercent: percent, status }).min(1),
 
-  listBills: listQuery(BILL_SORT, { status: billStatus, customerId: uuid, workerId: uuid, cardId: uuid, month, unassigned: Joi.boolean() }),
+  listBills: listQuery(BILL_SORT, { status: billStatus, customerId: uuid, workerId: uuid, cardId: uuid, month, unassigned: Joi.boolean(), search }),
   alerts: alertsQuery,
   auditLog: dateRange(listQuery(['createdAt'], {
     entityType: Joi.string().valid('user', 'card', 'account', 'bill', 'worker_proof', 'customer_payment'),

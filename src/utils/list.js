@@ -30,4 +30,4 @@ function indiaDateRange(from, to) {
   return Reflect.ownKeys(range).length ? range : undefined;
 }
 
-module.exports = { order, pageOptions, listResult, userSearch, indiaDateRange };
+module.exports = { order, pageOptions, listResult, userSearch, likeEscape, indiaDateRange };

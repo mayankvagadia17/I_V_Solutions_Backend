@@ -141,7 +141,7 @@ const flow = {
     }),
   ],
   '7 · Alerts and reads': [
-    r('admin', 'List bills', 'GET', '/admin/bills?status=paid&sort=-createdAt&page=1&pageSize=20', 'Filters: status, customerId, workerId, cardId, month (YYYY-MM of bank due date), unassigned=true. sort: createdAt, bankDueDate, repayDueDate, total.'),
+    r('admin', 'List bills', 'GET', '/admin/bills?status=paid&sort=-createdAt&page=1&pageSize=20', 'Filters: status, customerId, workerId, cardId, month (YYYY-MM of bank due date), unassigned=true, search (customer name part, mobile start or card last 4). sort: createdAt, bankDueDate, repayDueDate, total.'),
     r('admin', 'Audit log', 'GET', '/admin/audit-log?entityType=bill&page=1&pageSize=50', 'Read-only audit trail, newest first. Filters: entityType, entityId, actorId, actorType, action, from/to (India-time dates).'),
     r('admin', 'Alerts', 'GET', '/admin/alerts?unread=false&page=1&pageSize=20', 'Own alerts, newest first, with unreadCount. ?unread=true for unread only.', { save: { alertId: 'b.data[0].id' } }),
     r('admin', 'Mark alert read', 'POST', '/admin/alerts/{{alertId}}/read', 'Mark one own alert read (repeat keeps the first read time).'),

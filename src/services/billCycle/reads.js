@@ -3,7 +3,7 @@ const { Op } = require('sequelize');
 const { User, Customer, Card, Bill, Account, WorkerProof, CustomerPayment, BillStatusHistory } = require('../../models');
 const ApiError = require('../../utils/ApiError');
 const { BILL_STATUS } = require('../../utils/constants');
-const { order, pageOptions, listResult } = require('../../utils/list');
+const { order, pageOptions, listResult, likeEscape } = require('../../utils/list');
 const serialize = require('../../utils/serialize');
 const { stillOwed } = require('./payments');
 
@@ -28,6 +28,15 @@ function filters(query) {
     ...(query.month && { bankDueDate: monthRange(query.month) }),
     // Bills left without a worker because none was active (they need "change worker").
     ...(query.unassigned && { status: BILL_STATUS.WITH_WORKER, workerId: null }),
+    // Admin search: part of the customer's name, the start of their mobile, or the card's last 4 digits.
+    // ponytail: '%name%' scans; add a pg_trgm index on users.name if bill lists get large.
+    ...(query.search && {
+      [Op.or]: [
+        { '$customer.user.name$': { [Op.iLike]: `%${likeEscape(query.search)}%` } },
+        { '$customer.user.mobile$': { [Op.like]: `${likeEscape(query.search)}%` } },
+        { '$card.last4$': query.search },
+      ],
+    }),
   };
 }
 
