@@ -57,6 +57,30 @@ services:
       migrate: { condition: service_completed_successfully }
     stop_grace_period: 15s # the API force-exits after 10s itself
 
+  # This project's own pgAdmin (separate from other projects'): npm run docker:db-ui → http://localhost:5051
+  # Opens straight to the I V Solutions database, no login. Only on 127.0.0.1; on a server use an SSH tunnel.
+  pgadmin:
+    image: dpage/pgadmin4:9
+    profiles: [tools]
+    restart: "no"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com # required by the image; unused without server mode
+      PGADMIN_DEFAULT_PASSWORD: not-used-in-desktop-mode
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      PGADMIN_SERVER_JSON_FILE: /pgadmin4/ivs-servers.json
+      IVS_DB_USER: ${POSTGRES_USER:-ivs}
+      IVS_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # Writes the database password to a pgpass file so the server opens without asking.
+    entrypoint: ["/bin/sh", "-c", "echo \"db:5432:*:$$IVS_DB_USER:$$IVS_DB_PASSWORD\" > /tmp/pgpass && chmod 600 /tmp/pgpass && exec /entrypoint.sh"]
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+      - ./docker/pgadmin/servers.json:/pgadmin4/ivs-servers.json:ro
+    ports:
+      - "127.0.0.1:${DB_UI_PORT:-5051}:80"
+    depends_on:
+      db: { condition: service_healthy }
+
 # Data lives here and survives up, deploy, down and image rebuilds. Fixed names, so a renamed or
 # re-cloned folder still finds the same data. Only "docker compose down -v" or "docker volume rm" deletes it.
 volumes:
@@ -64,3 +88,5 @@ volumes:
     name: i_v_solutions_backend_db-data
   uploads:
     name: i_v_solutions_backend_uploads
+  pgadmin-data:
+    name: i_v_solutions_backend_pgadmin

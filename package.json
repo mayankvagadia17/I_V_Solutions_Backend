@@ -32,7 +32,9 @@
     "docker:admin:reset": "docker compose run --rm --no-deps api npm run admin:reset --",
     "docker:reconcile": "docker compose run --rm --no-deps api npm run wallet:reconcile",
     "docker:job": "docker compose run --rm --no-deps api npm run job --",
-    "docker:backup": "mkdir -p backups && docker compose exec -T db sh -c 'pg_dump -U \"$POSTGRES_USER\" -Fc \"$POSTGRES_DB\"' > backups/db-$(date +%Y-%m-%d-%H%M).dump"
+    "docker:backup": "mkdir -p backups && docker compose exec -T db sh -c 'pg_dump -U \"$POSTGRES_USER\" -Fc \"$POSTGRES_DB\"' > backups/db-$(date +%Y-%m-%d-%H%M).dump",
+    "docker:db-ui": "docker compose --profile tools up -d --wait pgadmin",
+    "docker:db-ui:stop": "docker compose --profile tools stop pgadmin"
   },
   "keywords": [],
   "author": "",
