@@ -54,6 +54,19 @@ services:
       migrate: { condition: service_completed_successfully }
     stop_grace_period: 15s # the API force-exits after 10s itself
 
+  # Database viewer in the browser, off by default: npm run docker:db-ui → http://localhost:8080
+  # Only on 127.0.0.1. On a server, reach it through an SSH tunnel (ssh -L 8080:localhost:8080 …), never publicly.
+  adminer:
+    image: adminer:5
+    profiles: [tools]
+    restart: "no"
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "127.0.0.1:${DB_UI_PORT:-8080}:8080"
+    depends_on:
+      db: { condition: service_healthy }
+
 volumes:
   db-data:
   uploads:
