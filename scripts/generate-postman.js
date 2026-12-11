@@ -112,6 +112,7 @@ const flow = {
       checks: ["pm.test('bill is due', () => pm.expect(b.data.bill.status).to.equal('due'));"],
     }),
     r('worker', 'History', 'GET', '/worker/history?page=1&pageSize=20', 'Own approved proofs by review time; from/to are India-time dates (optional).'),
+    r('worker', 'Accounts to pay from', 'GET', '/worker/accounts', 'Active business accounts for the "paid from" choice on a proof: id, name, bank, last 4, UPI. No balance.'),
     r('worker', 'Profile (worker)', 'GET', '/worker/profile', 'Name, mobile and counts: to pay, proof sent, rejected, open, done. Read-only.'),
     r('admin', 'Worker report', 'GET', '/admin/workers/{{workerId}}/report?from=2026-12-01&to=2027-11-30', 'India-time date range (max 366 days): tasks done, amount paid, rejections, average hours to proof, open tasks.'),
   ],

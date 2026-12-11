@@ -120,4 +120,10 @@ async function readQr(accountId) {
   return storage.read(account.qrKey);
 }
 
-module.exports = { list, get, create, update, setQr, readQr };
+// Worker: where they can say a card bill was paid from. Active only; no balance, no QR.
+async function listForWorker() {
+  const rows = await Account.findAll({ where: { status: 'active' }, order: [['name', 'ASC'], ['id', 'ASC']] });
+  return rows.map((a) => ({ id: a.id, name: a.name, bankName: a.bankName ?? null, accountLast4: a.accountLast4 ?? null, upiId: a.upiId ?? null }));
+}
+
+module.exports = { list, get, create, update, setQr, readQr, listForWorker };

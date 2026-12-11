@@ -34,6 +34,16 @@ const submit = (billId = bill.id, over = {}, { as = worker, key = newKey(), file
 };
 const notes = (userId) => db.Notification.findAll({ where: { userId }, order: [['createdAt', 'ASC']] });
 
+describe('GET /worker/accounts', () => {
+  it('lists active accounts to pay from, without balance or QR; workers only', async () => {
+    await fx.account({ name: 'Old', status: 'inactive' });
+    const res = await call('get', '/worker/accounts', undefined, { as: worker });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([{ id: account.id, name: account.name, bankName: account.bankName ?? null, accountLast4: account.accountLast4 ?? null, upiId: account.upiId ?? null }]);
+    expect((await call('get', '/worker/accounts', undefined, { as: customer })).status).toBe(403);
+  });
+});
+
 describe('worker tasks', () => {
   it('lists own open tasks by bank due date, with card and customer name but no charge', async () => {
     const other = await makeUser('worker');

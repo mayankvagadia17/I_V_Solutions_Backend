@@ -23,6 +23,7 @@ router.post('/tasks/:id/proof', id, ...uploadImage('screenshot'), validate(v.sub
 router.get('/history', validate(v.history, 'query'), tasks.history);
 
 router.get('/profile', profile.profile);
+router.get('/accounts', profile.accounts);
 router.get('/alerts', validate(v.alerts, 'query'), alerts.list);
 router.post('/alerts/read-all', validate(v.noBody), alerts.readAll);
 router.post('/alerts/:id/read', id, validate(v.noBody), alerts.read);
