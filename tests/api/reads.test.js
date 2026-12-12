@@ -22,7 +22,7 @@ const billFor = (over = {}, c = card) => fx.bill({ customerId: c.customerId, car
 async function provedBill(over = {}) {
   const b = await billFor({ status: 'due', workerId: worker.id, taskStatus: 'verified', ...over });
   const proof = await fx.proof({ billId: b.id, workerId: worker.id, accountId: account.id }, { status: 'approved', reviewedBy: admin.id, reviewedAt: new Date() });
-  await db.sequelize.transaction((t) => wallet.record({ customerId: b.customerId, billId: b.id, type: 'bill_paid', amountPaise: b.totalPaise, workerProofId: proof.id }, t));
+  await db.sequelize.transaction((t) => wallet.record({ customerId: b.customerId, billId: b.id, type: 'bill_paid', amountPaise: -b.totalPaise, workerProofId: proof.id }, t));
   return { bill: b, proof };
 }
 
@@ -36,7 +36,7 @@ describe('GET /admin/home', () => {
     const { bill: overdue } = await provedBill({ status: 'overdue' });
     const { bill: paid } = await provedBill();
     const pay = await fx.payment({ billId: paid.id, customerId: customer.id, accountId: account.id }, { status: 'verified', reviewedBy: admin.id, reviewedAt: new Date() });
-    await db.sequelize.transaction((t) => wallet.record({ customerId: customer.id, billId: paid.id, type: 'payment_received', amountPaise: -pay.amountPaise, customerPaymentId: pay.id }, t));
+    await db.sequelize.transaction((t) => wallet.record({ customerId: customer.id, billId: paid.id, type: 'payment_received', amountPaise: pay.amountPaise, customerPaymentId: pay.id }, t));
     await paid.update({ status: 'paid' });
     const { bill: due } = await provedBill();
     await fx.payment({ billId: due.id, customerId: customer.id, accountId: account.id }); // under review
@@ -47,6 +47,7 @@ describe('GET /admin/home', () => {
       needsAction: { proofsToReview: 1, paymentsToReview: 1, billsWithoutWorker: 1, declinedBills: 1 },
       billsByStatus: { waiting_for_approval: 1, declined: 1, with_worker: 1, proof_to_review: 1, due: 1, overdue: 1, paid: 1 },
       pendingPaise: 2 * 4590800, pending: '₹91,816.00',
+      creditPaise: 0, credit: '₹0.00',
       givenOutPaise: 3 * 4523000, givenOut: '₹1,35,690.00',
       receivedPaise: 4590800, received: '₹45,908.00',
       profitPaise: 3 * 67800, profit: '₹2,034.00',
@@ -123,7 +124,7 @@ describe('customer reads', () => {
 
     const res = await get('/customer/home', customer);
     expect(res.body.data).toMatchObject({
-      walletBalancePaise: 2 * 4590800,
+      walletBalancePaise: -2 * 4590800,
       billsToApprove: { count: 1, bills: [expect.objectContaining({ id: waiting.id })] },
       billsInProgress: 1,
       nextDueBill: { status: 'overdue', amountToPayPaise: 4590800 },

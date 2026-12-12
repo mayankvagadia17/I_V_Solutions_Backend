@@ -29,6 +29,7 @@ const bill = (b) => ({
   chargeRateBps: b.chargeRateBps,
   ...money('charge', b.chargePaise),
   ...money('total', b.totalPaise),
+  ...money('creditApplied', b.creditAppliedPaise ?? 0), // wallet credit used on this bill
   bankDueDate: b.bankDueDate,
   repayDueDate: b.repayDueDate,
   approvedAt: b.approvedAt ?? null,

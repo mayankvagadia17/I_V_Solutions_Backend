@@ -16,7 +16,7 @@ const summary = (u) => ({
   name: u.name,
   mobile: u.mobile,
   status: u.status,
-  ...serialize.money('walletBalance', u.customer.walletBalancePaise), // what the customer owes
+  ...serialize.money('walletBalance', u.customer.walletBalancePaise), // − what the customer owes, + their credit
   lastLoginAt: u.lastLoginAt ?? null,
   createdAt: u.createdAt,
 });

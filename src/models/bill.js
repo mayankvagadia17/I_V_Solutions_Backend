@@ -13,6 +13,8 @@ module.exports = (sequelize, DataTypes) => {
       chargeRateBps: { type: DataTypes.INTEGER, allowNull: false },
       chargePaise: { type: DataTypes.BIGINT, allowNull: false },
       totalPaise: { type: DataTypes.BIGINT, allowNull: false },
+      // Wallet credit (an earlier overpayment) used to pay this bill.
+      creditAppliedPaise: { type: DataTypes.BIGINT, allowNull: false, defaultValue: 0 },
       bankDueDate: { type: DataTypes.DATEONLY, allowNull: false },
       repayDueDate: { type: DataTypes.DATEONLY, allowNull: false },
       status: { type: DataTypes.STRING(24), allowNull: false, defaultValue: BILL_STATUS.WAITING_FOR_APPROVAL },

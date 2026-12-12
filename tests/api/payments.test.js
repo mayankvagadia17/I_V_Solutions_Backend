@@ -18,7 +18,7 @@ async function dueBill(over = {}) {
   const b = await fx.bill({ customerId: customer.id, cardId: card.id, createdBy: admin.id }, { status: 'due', workerId: worker.id, taskStatus: 'verified', ...over });
   const proof = await fx.proof({ billId: b.id, workerId: worker.id, accountId: account.id }, { status: 'approved', reviewedBy: admin.id, reviewedAt: new Date() });
   await db.sequelize.transaction((transaction) =>
-    wallet.record({ customerId: customer.id, billId: b.id, type: 'bill_paid', amountPaise: b.totalPaise, workerProofId: proof.id }, transaction));
+    wallet.record({ customerId: customer.id, billId: b.id, type: 'bill_paid', amountPaise: -b.totalPaise, workerProofId: proof.id }, transaction));
   return b;
 }
 
@@ -90,12 +90,12 @@ describe('POST /customer/bills/:id/payments', () => {
     expect(await auditRows({ action: 'payment.submitted' })).toHaveLength(1);
     expect(await notes(admin.id)).toEqual([expect.objectContaining({ type: 'payment.submitted', title: 'Payment to review', body: 'HDFC Millennia ••4821: ₹45,908.00' })]);
     expect((await call('get', `/customer/bills/${bill.id}/pay`, undefined, { as: customer })).body.data.pendingPayment).toMatchObject({ id: res.body.data.id });
-    expect(await balance()).toBe(4590800); // nothing changes until the admin approves
+    expect(await balance()).toBe(-4590800); // nothing changes until the admin approves
   });
 
-  it('with part payments off, the amount must equal bill + charge; no file is left behind', async () => {
+  it('with part payments off, the amount must be at least bill + charge; no file is left behind', async () => {
     const before = filesOnDisk().length;
-    for (const amount of ['45230.00', '45908.01', '1.00']) {
+    for (const amount of ['45230.00', '45907.99', '1.00']) {
       const res = await pay(bill.id, { amount });
       expect(res.body.error.code).toBe('AMOUNT_MISMATCH');
     }
@@ -140,7 +140,7 @@ describe('admin payment review', () => {
     const res = await call('get', '/admin/payments');
     expect(res.body).toMatchObject({ total: 1 });
     expect(res.body.data[0]).toMatchObject({
-      id: p.id, account: { id: account.id }, bill: { totalPaise: 4590800, status: 'due', card: { last4: '4821' }, customer: { name: 'Ramesh Patel', walletBalancePaise: 4590800, walletBalance: '₹45,908.00' } },
+      id: p.id, account: { id: account.id }, bill: { totalPaise: 4590800, status: 'due', card: { last4: '4821' }, customer: { name: 'Ramesh Patel', walletBalancePaise: -4590800, walletBalance: '-₹45,908.00' } },
       screenshotUrl: `/api/v1/admin/payments/${p.id}/screenshot`,
     });
     expect((await call('get', '/admin/payments?status=verified')).body.total).toBe(0);
@@ -161,17 +161,17 @@ describe('admin payment review', () => {
     expect(res.body.data.bill).toMatchObject({ status: 'paid' });
 
     expect(await balance()).toBe(0);
-    expect(await db.WalletEntry.findOne({ where: { customerPaymentId: p.id } })).toMatchObject({ type: 'payment_received', amountPaise: -4590800, balanceAfterPaise: 0 });
+    expect(await db.WalletEntry.findOne({ where: { customerPaymentId: p.id } })).toMatchObject({ type: 'payment_received', amountPaise: 4590800, balanceAfterPaise: 0 });
     expect(await findWalletMismatches(db.sequelize)).toEqual([]);
     expect((await db.Bill.findByPk(bill.id)).paidAt).toBeTruthy();
     expect(await db.BillStatusHistory.findAll({ where: { billId: bill.id } })).toEqual([expect.objectContaining({ fromStatus: 'due', toStatus: 'paid', actorType: 'admin' })]);
-    expect(await auditRows({ action: 'payment.approved' })).toEqual([expect.objectContaining({ after: expect.objectContaining({ billStatus: 'paid', walletAmountPaise: -4590800, walletBalanceAfterPaise: 0 }) })]);
+    expect(await auditRows({ action: 'payment.approved' })).toEqual([expect.objectContaining({ after: expect.objectContaining({ billStatus: 'paid', walletAmountPaise: 4590800, walletBalanceAfterPaise: 0 }) })]);
     expect(await notes(customer.id)).toEqual([expect.objectContaining({ type: 'payment.approved', title: 'Payment verified' })]);
 
     // The ledger on the wallet screen.
     const w = await call('get', '/customer/wallet', undefined, { as: customer });
     expect(w.body).toMatchObject({ total: 2, walletBalancePaise: 0, walletBalance: '₹0.00' });
-    expect(w.body.data.map((e) => [e.type, e.amountPaise, e.balanceAfterPaise])).toEqual([['payment_received', -4590800, 0], ['bill_paid', 4590800, 4590800]]);
+    expect(w.body.data.map((e) => [e.type, e.amountPaise, e.balanceAfterPaise])).toEqual([['payment_received', 4590800, 0], ['bill_paid', -4590800, -4590800]]);
     expect(w.body.data[0].card).toEqual({ name: 'HDFC Millennia', last4: '4821' });
   });
 
@@ -197,7 +197,7 @@ describe('admin payment review', () => {
     const res = await call('post', `/admin/payments/${p.id}/reject`, { reason });
     expect(res.body.data.payment).toMatchObject({ status: 'rejected', rejectReason: reason });
     expect(res.body.data.bill.status).toBe('due');
-    expect(await balance()).toBe(4590800);
+    expect(await balance()).toBe(-4590800);
     expect(await notes(customer.id)).toEqual([expect.objectContaining({ type: 'payment.rejected', title: 'Payment rejected', body: reason })]);
 
     expect((await pay(bill.id, { referenceId: 'UPI9999' })).status).toBe(201);
@@ -226,11 +226,10 @@ describe('part payments (PART_PAYMENTS_ENABLED=true)', () => {
     const first = await pay(bill.id, { amount: '20000.00', referenceId: 'PART0001' });
     expect(first.status).toBe(201);
     expect((await call('post', `/admin/payments/${first.body.data.id}/approve`)).body.data.bill.status).toBe('due');
-    expect(await balance()).toBe(2590800);
+    expect(await balance()).toBe(-2590800);
 
     const screen = await call('get', `/customer/bills/${bill.id}/pay`, undefined, { as: customer });
     expect(screen.body.data).toMatchObject({ amountToPayPaise: 2590800, partPaymentsEnabled: true });
-    expect((await pay(bill.id, { amount: '25908.01', referenceId: 'PART0002' })).body.error.code).toBe('AMOUNT_MISMATCH');
 
     const rest = await pay(bill.id, { amount: '25908.00', referenceId: 'PART0003' });
     expect((await call('post', `/admin/payments/${rest.body.data.id}/approve`)).body.data.bill.status).toBe('paid');
@@ -242,9 +241,56 @@ describe('part payments (PART_PAYMENTS_ENABLED=true)', () => {
 describe('GET /customer/wallet', () => {
   it('pages own entries only and is customer only', async () => {
     const other = await makeUser('customer');
-    expect((await call('get', '/customer/wallet?pageSize=1', undefined, { as: customer })).body).toMatchObject({ total: 1, pageSize: 1, walletBalancePaise: 4590800 });
+    expect((await call('get', '/customer/wallet?pageSize=1', undefined, { as: customer })).body).toMatchObject({ total: 1, pageSize: 1, walletBalancePaise: -4590800 });
     expect((await call('get', '/customer/wallet', undefined, { as: other })).body).toMatchObject({ total: 0, walletBalancePaise: 0 });
     expect((await call('get', '/customer/wallet?sort=amount', undefined, { as: customer })).status).toBe(400);
     expect((await call('get', '/customer/wallet', undefined, { as: admin })).status).toBe(403);
+  });
+});
+
+describe('wallet credit (signed wallet: − owes, + credit)', () => {
+  const approvePayment = async (res) => {
+    expect(res.status).toBe(201);
+    expect((await call('post', `/admin/payments/${res.body.data.id}/approve`)).status).toBe(200);
+  };
+
+  it('an overpayment becomes credit and pays the next bill first; paying the rest brings the wallet to 0', async () => {
+    await approvePayment(await pay(bill.id, { amount: '47908.00' })); // ₹2,000 more than owed
+    expect(await balance()).toBe(200000);
+    expect((await db.Bill.findByPk(bill.id)).status).toBe('paid');
+
+    // The next bill's card payment is approved: wallet −₹43,908, and only that is asked for.
+    const next = await fx.bill({ customerId: customer.id, cardId: card.id, createdBy: admin.id }, { status: 'proof_to_review', workerId: worker.id, taskStatus: 'proof_sent' });
+    const proof = await fx.proof({ billId: next.id, workerId: worker.id, accountId: account.id });
+    expect((await call('post', `/admin/proofs/${proof.id}/approve`)).status).toBe(200);
+    expect(await balance()).toBe(200000 - 4590800);
+    const screen = (await call('get', `/customer/bills/${next.id}/pay`, undefined, { as: customer })).body.data;
+    expect(screen).toMatchObject({ amountToPayPaise: 4390800, bill: { creditAppliedPaise: 200000 } });
+    expect((await notes(customer.id)).at(-1).title).toBe('Your card bill is paid. Please pay ₹43,908.00');
+
+    await approvePayment(await pay(next.id, { amount: '43908.00', referenceId: 'REST0001' }));
+    expect(await balance()).toBe(0);
+    expect((await db.Bill.findByPk(next.id)).status).toBe('paid');
+    expect(await findWalletMismatches(db.sequelize)).toEqual([]);
+  });
+
+  it('an overpayment pays off another open bill; credit covering a whole bill pays it at proof approval', async () => {
+    const other = await dueBill();
+    expect(await balance()).toBe(-2 * 4590800);
+    await approvePayment(await pay(bill.id, { amount: '91816.00' }));
+    expect(await balance()).toBe(0);
+    expect((await db.Bill.findByPk(other.id))).toMatchObject({ status: 'paid', creditAppliedPaise: 4590800 });
+
+    expect((await pay(other.id, { amount: '1.00', referenceId: 'LATE0001' })).body.error.code).toBe('INVALID_STATE'); // a paid bill takes no payment
+    const extra = await dueBill();
+    await approvePayment(await pay(extra.id, { amount: '137724.00', referenceId: 'BIG00001' })); // ₹91,816 credit left
+    expect(await balance()).toBe(9181600);
+
+    const covered = await fx.bill({ customerId: customer.id, cardId: card.id, createdBy: admin.id }, { status: 'proof_to_review', workerId: worker.id, taskStatus: 'proof_sent' });
+    const proof = await fx.proof({ billId: covered.id, workerId: worker.id, accountId: account.id });
+    expect((await call('post', `/admin/proofs/${proof.id}/approve`)).body.data.bill.status).toBe('paid');
+    expect(await balance()).toBe(4590800);
+    expect((await notes(customer.id)).at(-1).type).toBe('bill.paid_from_credit');
+    expect(await findWalletMismatches(db.sequelize)).toEqual([]);
   });
 });

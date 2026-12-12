@@ -27,7 +27,7 @@ it('two simultaneous approvals of one proof: one wins, the wallet goes up once',
   expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
   expect(results.find((r) => r.status === 'rejected').reason.code).toBe('INVALID_STATE');
   expect(await db.WalletEntry.count()).toBe(1);
-  expect((await db.Customer.findByPk(g.customer.userId)).walletBalancePaise).toBe(4590800);
+  expect((await db.Customer.findByPk(g.customer.userId)).walletBalancePaise).toBe(-4590800);
 });
 
 it('approve and reject racing on one proof: exactly one applies', async () => {
@@ -53,9 +53,9 @@ it('two bills of one customer approved at once: the balance adds both, entries c
   const b = await proofs.submit(g.worker.id, other.id, input('PAR0002'), PNG, workerCtx());
   await Promise.all([proofs.approve(a.proof.id, ctx), proofs.approve(b.proof.id, ctx)]);
 
-  expect((await db.Customer.findByPk(g.customer.userId)).walletBalancePaise).toBe(2 * 4590800);
-  const entries = await db.WalletEntry.findAll({ order: [['balanceAfterPaise', 'ASC']] });
-  expect(entries.map((e) => e.balanceAfterPaise)).toEqual([4590800, 2 * 4590800]);
+  expect((await db.Customer.findByPk(g.customer.userId)).walletBalancePaise).toBe(-2 * 4590800);
+  const entries = await db.WalletEntry.findAll({ order: [['balanceAfterPaise', 'DESC']] });
+  expect(entries.map((e) => e.balanceAfterPaise)).toEqual([-4590800, -2 * 4590800]);
   expect(await findWalletMismatches(db.sequelize)).toEqual([]);
 });
 

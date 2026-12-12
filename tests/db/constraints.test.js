@@ -46,8 +46,8 @@ describe('cards and customers', () => {
     expect(await pgCode(f.card(g.customer.userId))).toBe(UNIQUE); // same name + last4 for the same customer
   });
 
-  it('never lets a wallet balance go negative', async () => {
-    expect(await pgCode(g.customer.update({ walletBalancePaise: -1 }))).toBe(CHECK);
+  it('lets a wallet balance go negative (owes) or positive (credit)', async () => {
+    expect(await pgCode(g.customer.update({ walletBalancePaise: -1 }))).toBe('no error'); // − owes, + credit
   });
 });
 
@@ -102,13 +102,13 @@ describe('reference IDs and review rules', () => {
 describe('wallet ledger', () => {
   it('enforces sign by type, one entry per source, and append-only rows', async () => {
     const p = await f.proof({ billId: g.bill.id, workerId: g.worker.id, accountId: g.account.id });
-    const entry = { customerId: g.customer.userId, billId: g.bill.id, workerProofId: p.id, balanceAfterPaise: 4590800 };
+    const entry = { customerId: g.customer.userId, billId: g.bill.id, workerProofId: p.id, balanceAfterPaise: -4590800 };
 
-    expect(await pgCode(db.WalletEntry.create({ ...entry, type: 'bill_paid', amountPaise: -4590800 }))).toBe(CHECK);
-    expect(await pgCode(db.WalletEntry.create({ ...entry, type: 'payment_received', amountPaise: -4590800 }))).toBe(CHECK);
+    expect(await pgCode(db.WalletEntry.create({ ...entry, type: 'bill_paid', amountPaise: 4590800 }))).toBe(CHECK);
+    expect(await pgCode(db.WalletEntry.create({ ...entry, type: 'payment_received', amountPaise: 4590800 }))).toBe(CHECK);
 
-    const ok = await db.WalletEntry.create({ ...entry, type: 'bill_paid', amountPaise: 4590800 });
-    expect(await pgCode(db.WalletEntry.create({ ...entry, type: 'bill_paid', amountPaise: 4590800 }))).toBe(UNIQUE);
+    const ok = await db.WalletEntry.create({ ...entry, type: 'bill_paid', amountPaise: -4590800 });
+    expect(await pgCode(db.WalletEntry.create({ ...entry, type: 'bill_paid', amountPaise: -4590800 }))).toBe(UNIQUE);
     expect(await pgCode(ok.update({ amountPaise: 1 }))).toBe(RAISE);
     expect(await pgCode(ok.destroy())).toBe(RAISE);
   });

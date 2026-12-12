@@ -1,4 +1,4 @@
-// The wallet ledger. Append-only (DB trigger): amountPaise is signed, + raises what the customer owes, − lowers it.
+// The wallet ledger. Append-only (DB trigger): amountPaise is signed, − raises what the customer owes, + lowers it (or adds credit).
 module.exports = (sequelize, DataTypes) => {
   const WalletEntry = sequelize.define(
     'WalletEntry',

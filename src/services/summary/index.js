@@ -8,11 +8,12 @@ const { stillOwed } = require('../billCycle/payments');
 const one = async (sql, replacements = {}) => (await sequelize.query(sql, { replacements, type: QueryTypes.SELECT }))[0];
 
 // What is still owed on a bill: bill + charge minus verified payments.
-const OWED = `b.total_paise - COALESCE((SELECT sum(p.amount_paise) FROM customer_payments p WHERE p.bill_id = b.id AND p.status = 'verified'), 0)`;
+const OWED = `GREATEST(0, b.total_paise - b.credit_applied_paise - COALESCE((SELECT sum(p.amount_paise) FROM customer_payments p WHERE p.bill_id = b.id AND p.status = 'verified'), 0))`;
 
 // Admin home, all time:
 //   needsAction  what an admin must do now
-//   pending      what customers owe (sum of wallets)
+//   pending      what customers owe (sum of negative wallets)
+//   credit       what the business holds for customers (sum of positive wallets)
 //   givenOut     card bills paid for customers (approved proofs)
 //   received     customer payments verified
 //   profit       charges on bills whose card payment was approved (due, overdue, paid)
@@ -23,7 +24,8 @@ async function adminHome() {
     (SELECT count(*) FROM bills WHERE status = 'declined') AS declined,
     (SELECT count(*) FROM worker_proofs WHERE status = 'submitted') AS proofs,
     (SELECT count(*) FROM customer_payments WHERE status = 'under_review') AS payments,
-    (SELECT COALESCE(sum(wallet_balance_paise), 0)::bigint FROM customers) AS pending,
+    (SELECT COALESCE(sum(-wallet_balance_paise), 0)::bigint FROM customers WHERE wallet_balance_paise < 0) AS pending,
+    (SELECT COALESCE(sum(wallet_balance_paise), 0)::bigint FROM customers WHERE wallet_balance_paise > 0) AS credit,
     (SELECT COALESCE(sum(amount_paise), 0)::bigint FROM worker_proofs WHERE status = 'approved') AS given_out,
     (SELECT COALESCE(sum(amount_paise), 0)::bigint FROM customer_payments WHERE status = 'verified') AS received,
     (SELECT COALESCE(sum(charge_paise), 0)::bigint FROM bills WHERE status IN ('due', 'overdue', 'paid')) AS profit,
@@ -35,6 +37,7 @@ async function adminHome() {
     needsAction: { proofsToReview: row.proofs, paymentsToReview: row.payments, billsWithoutWorker: row.without_worker, declinedBills: row.declined },
     billsByStatus: Object.fromEntries(Object.values(BILL_STATUS).map((s) => [s, byStatus.find((r) => r.status === s)?.n ?? 0])),
     ...serialize.money('pending', row.pending),
+    ...serialize.money('credit', row.credit), // overpayments customers hold as wallet credit
     ...serialize.money('givenOut', row.given_out),
     ...serialize.money('received', row.received),
     ...serialize.money('profit', row.profit),

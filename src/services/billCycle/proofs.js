@@ -13,6 +13,7 @@ const { notify, notifyAdmins } = require('../notification');
 const { label } = require('../assignment');
 const { invalidState, lockBill, view, history } = require('./shared');
 const tasks = require('./tasks');
+const { stillOwed, applyCredit, lockCustomer } = require('./payments');
 
 const { WITH_WORKER, PROOF_TO_REVIEW, DUE } = BILL_STATUS;
 const { TO_PAY, PROOF_SENT, VERIFIED, REJECTED } = WORKER_TASK_STATUS;
@@ -91,30 +92,44 @@ async function lockForReview(proofId, transaction) {
   return { proof, bill };
 }
 
-// One transaction: proof approved, task verified, bill due, wallet up by bill + charge, history, audit, notifications.
+// One transaction: proof approved, task verified, bill due, wallet down by bill + charge, any credit
+// used on it (credit first), history, audit, notifications.
 function approve(proofId, ctx) {
   return sequelize.transaction(async (transaction) => {
+    const unlocked = await WorkerProof.findByPk(proofId, { attributes: ['billId'], transaction });
+    if (!unlocked) throw new ApiError(404, 'NOT_FOUND', 'Proof not found');
+    const { customerId } = await Bill.findByPk(unlocked.billId, { attributes: ['customerId'], transaction });
+    await lockCustomer(customerId, transaction);
     const { proof, bill } = await lockForReview(proofId, transaction);
     const reviewedAt = new Date();
 
     await proof.update({ status: PROOF_STATUS.APPROVED, reviewedBy: ctx.actor.id, reviewedAt }, { transaction });
     await bill.update({ status: DUE, taskStatus: VERIFIED, proofApprovedAt: reviewedAt }, { transaction });
     const entry = await wallet.record(
-      { customerId: bill.customerId, billId: bill.id, type: wallet.TYPES.BILL_PAID, amountPaise: bill.totalPaise, workerProofId: proof.id },
+      { customerId: bill.customerId, billId: bill.id, type: wallet.TYPES.BILL_PAID, amountPaise: -bill.totalPaise, workerProofId: proof.id },
       transaction
     );
     await history(bill, PROOF_TO_REVIEW, ctx, null, transaction);
+    await applyCredit(bill.customerId, ctx, transaction);
+    await bill.reload({ transaction });
     await audit.record(
       {
         ...ctx, action: 'proof.approved', entityType: 'worker_proof', entityId: proof.id,
         before: { status: PROOF_STATUS.SUBMITTED, billStatus: PROOF_TO_REVIEW },
-        after: { status: PROOF_STATUS.APPROVED, billStatus: DUE, walletEntryId: entry.id, walletAmountPaise: entry.amountPaise, walletBalanceAfterPaise: entry.balanceAfterPaise },
+        after: { status: PROOF_STATUS.APPROVED, billStatus: bill.status, walletEntryId: entry.id, walletAmountPaise: entry.amountPaise, walletBalanceAfterPaise: entry.balanceAfterPaise },
       },
       transaction
     );
     const total = serialize.money('total', bill.totalPaise).total;
     await notify(proof.workerId, { type: 'proof.approved', title: 'Proof verified', body: total, data: { screen: 'worker.history', proofId: proof.id } }, transaction);
-    await notify(bill.customerId, { type: 'bill.due', title: `Your card bill is paid. Please pay ${total}`, body: `Pay by ${bill.repayDueDate}`, data: { screen: 'customer.pay', billId: bill.id } }, transaction);
+    const owed = await stillOwed(bill, transaction);
+    await notify(
+      bill.customerId,
+      owed
+        ? { type: 'bill.due', title: `Your card bill is paid. Please pay ${serialize.money('owed', owed).owed}`, body: `Pay by ${bill.repayDueDate}`, data: { screen: 'customer.pay', billId: bill.id } }
+        : { type: 'bill.paid_from_credit', title: 'Your card bill is paid from your wallet credit', body: total, data: { screen: 'customer.wallet', billId: bill.id } },
+      transaction
+    );
     return { proof: serialize.adminProof(proof), bill: await view(bill.id, transaction) };
   });
 }

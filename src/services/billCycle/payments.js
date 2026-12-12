@@ -21,11 +21,44 @@ const PAYABLE = [DUE, OVERDUE];
 // Decision 5. Mutable only so tests can switch it; the app reads PART_PAYMENTS_ENABLED once.
 const settings = { partPayments: env.PART_PAYMENTS_ENABLED };
 
-// Bill + charge minus payments already verified (always the full total while part payments are off).
+// Bill + charge minus wallet credit used on it and payments already verified; never below 0 (an overpayment is credit).
 async function stillOwed(bill, transaction) {
   const paid = await CustomerPayment.sum('amountPaise', { where: { billId: bill.id, status: VERIFIED }, transaction });
-  return bill.totalPaise - (paid ?? 0);
+  return Math.max(0, bill.totalPaise - bill.creditAppliedPaise - (paid ?? 0));
 }
+
+// Credit first: money the customer has paid in advance pays their open bills, oldest repay date first;
+// a bill it covers fully is paid. Free credit = wallet balance + what open bills still owe.
+// Call with the customer row already locked (lockCustomer), so two reviews never share the same credit.
+async function applyCredit(customerId, ctx, transaction) {
+  const customer = await Customer.findByPk(customerId, { transaction });
+  const open = await Bill.findAll({
+    where: { customerId, status: PAYABLE },
+    order: [['repayDueDate', 'ASC'], ['createdAt', 'ASC']],
+    transaction,
+    lock: transaction.LOCK.UPDATE,
+  });
+  const owed = await Promise.all(open.map((b) => stillOwed(b, transaction)));
+  let credit = customer.walletBalancePaise + owed.reduce((a, b) => a + b, 0);
+  for (const [i, bill] of open.entries()) {
+    if (credit <= 0) break;
+    const take = Math.min(credit, owed[i]);
+    if (!take) continue;
+    credit -= take;
+    const from = bill.status;
+    const paidOff = take === owed[i];
+    await bill.update({ creditAppliedPaise: bill.creditAppliedPaise + take, ...(paidOff && { status: PAID, paidAt: new Date() }) }, { transaction });
+    if (paidOff) await history(bill, from, ctx, 'paid from wallet credit', transaction);
+    await audit.record(
+      { ...ctx, action: 'bill.credit_applied', entityType: 'bill', entityId: bill.id, before: { status: from }, after: { status: bill.status, creditAppliedPaise: bill.creditAppliedPaise } },
+      transaction
+    );
+  }
+}
+
+// Reviews that move money lock the customer first, so credit is applied by one review at a time
+// (customer → payment/proof → bill → other bills of the customer, the same order everywhere).
+const lockCustomer = (customerId, transaction) => Customer.findByPk(customerId, { transaction, lock: transaction.LOCK.UPDATE });
 
 const activeAccounts = () => Account.findAll({ where: { status: ACCOUNT_STATUS.ACTIVE }, order: [['name', 'ASC'], ['id', 'ASC']] });
 
@@ -73,10 +106,9 @@ async function submit(customerId, billId, { amount, accountId, referenceId }, fi
 
         const amountPaise = toPaise(amount);
         const owed = await stillOwed(bill, transaction);
-        const ok = settings.partPayments ? amountPaise <= owed : amountPaise === owed;
-        if (!ok) {
-          const owedText = serialize.money('owed', owed).owed;
-          throw new ApiError(400, 'AMOUNT_MISMATCH', settings.partPayments ? `Amount cannot be more than ${owedText}` : `Amount must equal ${owedText}`);
+        // Paying more is allowed: the extra becomes wallet credit. Less only while part payments are on.
+        if (!settings.partPayments && amountPaise < owed) {
+          throw new ApiError(400, 'AMOUNT_MISMATCH', `Amount must be at least ${serialize.money('owed', owed).owed}`);
         }
         const account = await Account.findByPk(accountId, { transaction });
         if (!account) throw new ApiError(404, 'NOT_FOUND', 'Account not found');
@@ -125,22 +157,27 @@ async function lockForReview(paymentId, transaction) {
   return { payment, bill };
 }
 
-// One transaction: payment verified, wallet down by the payment, bill paid once nothing is owed, history, audit, notification.
+// One transaction: payment verified, wallet up by the payment, bill paid once nothing is owed,
+// any extra used on the customer's other open bills (credit first), history, audit, notification.
 function approve(paymentId, ctx) {
   return sequelize.transaction(async (transaction) => {
+    const unlocked = await CustomerPayment.findByPk(paymentId, { attributes: ['customerId'], transaction });
+    if (!unlocked) throw new ApiError(404, 'NOT_FOUND', 'Payment not found');
+    await lockCustomer(unlocked.customerId, transaction);
     const { payment, bill } = await lockForReview(paymentId, transaction);
     const reviewedAt = new Date();
 
     await payment.update({ status: VERIFIED, reviewedBy: ctx.actor.id, reviewedAt }, { transaction });
     const entry = await wallet.record(
-      { customerId: payment.customerId, billId: bill.id, type: wallet.TYPES.PAYMENT_RECEIVED, amountPaise: -payment.amountPaise, customerPaymentId: payment.id },
+      { customerId: payment.customerId, billId: bill.id, type: wallet.TYPES.PAYMENT_RECEIVED, amountPaise: payment.amountPaise, customerPaymentId: payment.id },
       transaction
     );
     const from = bill.status;
-    if ((await stillOwed(bill, transaction)) === 0) {
+    if (PAYABLE.includes(from) && (await stillOwed(bill, transaction)) === 0) {
       await bill.update({ status: PAID, paidAt: reviewedAt }, { transaction });
       await history(bill, from, ctx, null, transaction);
     }
+    await applyCredit(payment.customerId, ctx, transaction);
     await audit.record(
       {
         ...ctx, action: 'payment.approved', entityType: 'customer_payment', entityId: payment.id,
@@ -175,4 +212,4 @@ async function readScreenshot(paymentId) {
   return storage.read(payment.screenshotKey);
 }
 
-module.exports = { settings, stillOwed, payScreen, readAccountQr, submit, list, approve, reject, readScreenshot };
+module.exports = { settings, stillOwed, applyCredit, lockCustomer, payScreen, readAccountQr, submit, list, approve, reject, readScreenshot };

@@ -15,7 +15,7 @@ beforeEach(async () => {
   await g.bill.update({ status: 'due', workerId: g.worker.id, taskStatus: 'verified' });
   const proof = await fx.proof({ billId: g.bill.id, workerId: g.worker.id, accountId: g.account.id }, { status: 'approved', reviewedBy: g.admin.id, reviewedAt: new Date() });
   await db.sequelize.transaction((t) =>
-    wallet.record({ customerId: g.customer.userId, billId: g.bill.id, type: 'bill_paid', amountPaise: g.bill.totalPaise, workerProofId: proof.id }, t));
+    wallet.record({ customerId: g.customer.userId, billId: g.bill.id, type: 'bill_paid', amountPaise: -g.bill.totalPaise, workerProofId: proof.id }, t));
   adminCtx = { actor: { type: 'admin', id: g.admin.id }, requestId: null };
   customerCtx = { actor: { type: 'customer', id: g.customer.userId }, requestId: null };
 });

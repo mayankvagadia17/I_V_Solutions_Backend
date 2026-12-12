@@ -100,7 +100,7 @@ it('runs a bill from creation to fully repaid', async () => {
   expect(queue.body.data.map((p) => p.id)).toEqual([proof.id]);
   ok(await call('post', `/admin/proofs/${proof.id}/approve`));
   expect(await billRow(bill.id)).toMatchObject({ status: 'due', taskStatus: 'verified' });
-  expect(await walletOf(customer.id)).toBe(4590800);
+  expect(await walletOf(customer.id)).toBe(-4590800);
   expect((await lastAudit(proof.id)).action).toBe('proof.approved');
   expect(await alertTypes(worker.id)).toEqual(['task.assigned', 'proof.approved']);
   expect(await alertTypes(customer.id)).toEqual(['bill.waiting_approval', 'bill.due']);
@@ -127,8 +127,8 @@ it('runs a bill from creation to fully repaid', async () => {
   // The ledger tells the same story, and reconciliation agrees.
   const ledger = await call('get', '/customer/wallet', null, 'customer');
   expect(ledger.body.data.map((e) => [e.type, e.amountPaise, e.balanceAfterPaise])).toEqual([
-    ['payment_received', -4590800, 0],
-    ['bill_paid', 4590800, 4590800],
+    ['payment_received', 4590800, 0],
+    ['bill_paid', -4590800, -4590800],
   ]);
   expect(await findWalletMismatches(db.sequelize)).toEqual([]);
 

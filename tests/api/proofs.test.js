@@ -176,14 +176,14 @@ describe('admin proof review', () => {
     expect(res.body.data.bill).toMatchObject({ status: 'due', taskStatus: 'verified' });
 
     const c = await db.Customer.findByPk(customer.id);
-    expect(c.walletBalancePaise).toBe(4590800);
+    expect(c.walletBalancePaise).toBe(-4590800);
     expect(await db.WalletEntry.findAll()).toEqual([
-      expect.objectContaining({ customerId: customer.id, billId: bill.id, type: 'bill_paid', amountPaise: 4590800, balanceAfterPaise: 4590800, workerProofId: proof.id }),
+      expect.objectContaining({ customerId: customer.id, billId: bill.id, type: 'bill_paid', amountPaise: -4590800, balanceAfterPaise: -4590800, workerProofId: proof.id }),
     ]);
     expect(await findWalletMismatches(db.sequelize)).toEqual([]);
     expect((await db.Bill.findByPk(bill.id)).proofApprovedAt).toBeTruthy();
     expect(await auditRows({ action: 'proof.approved', entityId: proof.id })).toEqual([
-      expect.objectContaining({ actorId: admin.id, after: expect.objectContaining({ walletAmountPaise: 4590800, walletBalanceAfterPaise: 4590800 }) }),
+      expect.objectContaining({ actorId: admin.id, after: expect.objectContaining({ walletAmountPaise: -4590800, walletBalanceAfterPaise: -4590800 }) }),
     ]);
     expect(await notes(worker.id)).toEqual([expect.objectContaining({ type: 'proof.approved', title: 'Proof verified' })]);
     expect(await notes(customer.id)).toEqual([expect.objectContaining({ type: 'bill.due', title: 'Your card bill is paid. Please pay ₹45,908.00' })]);
@@ -226,7 +226,7 @@ describe('admin proof review', () => {
     expect(again.status).toBe(201);
     expect((await call('post', `/admin/proofs/${again.body.data.proof.id}/approve`)).body.data.bill.status).toBe('due');
     expect(await db.WorkerProof.count({ where: { billId: bill.id } })).toBe(2);
-    expect((await db.Customer.findByPk(customer.id)).walletBalancePaise).toBe(4590800);
+    expect((await db.Customer.findByPk(customer.id)).walletBalancePaise).toBe(-4590800);
   });
 
   it('reject needs a reason; review is admin only; unknown proof is 404; approve takes no body', async () => {

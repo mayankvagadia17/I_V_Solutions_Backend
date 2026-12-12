@@ -12,7 +12,7 @@ const { notify, notifyAdmins } = require('../services/notification');
 const select = (sql, replacements, transaction) => sequelize.query(sql, { replacements, type: QueryTypes.SELECT, transaction });
 
 // What is still owed on bill b: bill + charge minus verified payments.
-const OWED = `(b.total_paise - COALESCE((SELECT sum(p.amount_paise) FROM customer_payments p WHERE p.bill_id = b.id AND p.status = 'verified'), 0))::bigint`;
+const OWED = `GREATEST(0, b.total_paise - b.credit_applied_paise - COALESCE((SELECT sum(p.amount_paise) FROM customer_payments p WHERE p.bill_id = b.id AND p.status = 'verified'), 0))::bigint`;
 
 // data.key values of this type already sent today (India time).
 // Uses notifications_type_created_idx.
