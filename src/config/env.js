@@ -26,6 +26,8 @@ const schema = Joi.object({
   API_RATE_LIMIT: Joi.number().integer().min(1).default(300), // per IP per minute
   // Decision 5: off, so a customer payment must equal what is still owed on the bill.
   PART_PAYMENTS_ENABLED: Joi.boolean().default(false),
+  // Flat fee in rupees added to every new bill (total = bill + charge + fee). Existing bills keep theirs.
+  BILL_FEE: Joi.number().min(0).precision(2).default(10),
   // Scheduled jobs (section 9). Safe on every instance (advisory locks); set false to run them elsewhere.
   JOBS_ENABLED: Joi.boolean().default(true),
 }).unknown(true);

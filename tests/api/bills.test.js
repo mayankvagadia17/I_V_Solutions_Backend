@@ -24,10 +24,10 @@ describe('POST /admin/cards/:id/bills (first bill)', () => {
   it('creates a bill waiting for approval with the card rate, charge rounded half up, and notifies the customer', async () => {
     const res = await call('post', `/admin/cards/${card.id}/bills`, first);
     expect(res.status).toBe(201);
-    // 45,230 × 1.5% = 678.45 → ₹678
+    // 45,230 × 1.5% = 678.45 → ₹678, plus the ₹10 bill fee
     expect(res.body.data).toMatchObject({
       status: 'waiting_for_approval', customerId: customer.id, cardId: card.id, card: { name: 'HDFC Millennia', last4: '4821' },
-      amountPaise: 4523000, chargeRateBps: 150, chargePaise: 67800, totalPaise: 4590800, total: '₹45,908.00',
+      amountPaise: 4523000, chargeRateBps: 150, chargePaise: 67800, feePaise: 1000, fee: '₹10.00', totalPaise: 4591800, total: '₹45,918.00',
       bankDueDate: '2026-12-20', repayDueDate: '2026-12-20', workerId: null, taskStatus: null,
     });
     const id = res.body.data.id;
@@ -184,7 +184,7 @@ describe('POST /customer/bills (monthly bill)', () => {
     const res = await call('post', '/customer/bills', monthly(), { as: customer });
     expect(res.status).toBe(201);
     // 38,750.50 × 1.5% = 581.2575 → ₹581
-    expect(res.body.data).toMatchObject({ status: 'with_worker', workerId: worker.id, taskStatus: 'to_pay', amountPaise: 3875050, chargePaise: 58100, totalPaise: 3933150 });
+    expect(res.body.data).toMatchObject({ status: 'with_worker', workerId: worker.id, taskStatus: 'to_pay', amountPaise: 3875050, chargePaise: 58100, feePaise: 1000, totalPaise: 3934150 });
     const bill = await db.Bill.findByPk(res.body.data.id);
     expect(bill.createdBy).toBe(customer.id);
     expect((await historyOf(bill.id)).map((h) => [h.fromStatus, h.toStatus, h.actorType])).toEqual([[null, 'with_worker', 'customer']]);
@@ -212,11 +212,11 @@ describe('POST /customer/bills (monthly bill)', () => {
 });
 
 describe('PATCH /admin/bills/:id', () => {
-  it('recalculates with the rate the bill was created with; a waiting bill stays waiting', async () => {
+  it('recalculates with the rate and fee the bill was created with; a waiting bill stays waiting', async () => {
     const bill = await waitingBill();
     await card.update({ chargeRateBps: 300 }); // a new card rate does not touch existing bills
     const res = await call('patch', `/admin/bills/${bill.id}`, { amount: 10000 });
-    expect(res.body.data).toMatchObject({ status: 'waiting_for_approval', amountPaise: 1000000, chargeRateBps: 150, chargePaise: 15000, totalPaise: 1015000 });
+    expect(res.body.data).toMatchObject({ status: 'waiting_for_approval', amountPaise: 1000000, chargeRateBps: 150, chargePaise: 15000, feePaise: 0, totalPaise: 1015000 }); // made before the fee: keeps 0
     expect(await auditRows({ action: 'bill.updated', entityId: bill.id })).toHaveLength(1);
     expect(await historyOf(bill.id)).toHaveLength(0);
   });

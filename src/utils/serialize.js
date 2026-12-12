@@ -28,6 +28,7 @@ const bill = (b) => ({
   ...money('amount', b.amountPaise),
   chargeRateBps: b.chargeRateBps,
   ...money('charge', b.chargePaise),
+  ...money('fee', b.feePaise ?? 0), // flat fee per bill
   ...money('total', b.totalPaise),
   ...money('creditApplied', b.creditAppliedPaise ?? 0), // wallet credit used on this bill
   bankDueDate: b.bankDueDate,

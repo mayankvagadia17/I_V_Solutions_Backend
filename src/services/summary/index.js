@@ -16,7 +16,7 @@ const OWED = `GREATEST(0, b.total_paise - b.credit_applied_paise - COALESCE((SEL
 //   credit       what the business holds for customers (sum of positive wallets)
 //   givenOut     card bills paid for customers (approved proofs)
 //   received     customer payments verified
-//   profit       charges on bills whose card payment was approved (due, overdue, paid)
+//   profit       charges + bill fees on bills whose card payment was approved (due, overdue, paid)
 //   overdue      overdue bills and what is still owed on them
 async function adminHome() {
   const row = await one(`SELECT
@@ -28,7 +28,7 @@ async function adminHome() {
     (SELECT COALESCE(sum(wallet_balance_paise), 0)::bigint FROM customers WHERE wallet_balance_paise > 0) AS credit,
     (SELECT COALESCE(sum(amount_paise), 0)::bigint FROM worker_proofs WHERE status = 'approved') AS given_out,
     (SELECT COALESCE(sum(amount_paise), 0)::bigint FROM customer_payments WHERE status = 'verified') AS received,
-    (SELECT COALESCE(sum(charge_paise), 0)::bigint FROM bills WHERE status IN ('due', 'overdue', 'paid')) AS profit,
+    (SELECT COALESCE(sum(charge_paise + fee_paise), 0)::bigint FROM bills WHERE status IN ('due', 'overdue', 'paid')) AS profit,
     (SELECT count(*) FROM bills WHERE status = 'overdue') AS overdue_count,
     (SELECT COALESCE(sum(${OWED}), 0)::bigint FROM bills b WHERE b.status = 'overdue') AS overdue_owed`);
   const byStatus = await sequelize.query('SELECT status, count(*) AS n FROM bills GROUP BY status', { type: QueryTypes.SELECT });

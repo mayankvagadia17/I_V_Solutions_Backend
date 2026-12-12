@@ -66,9 +66,9 @@ it('runs a bill from creation to fully repaid', async () => {
   const customer = await firstSignIn('customer', '9988776655', 'Temp1234pass');
   expect((await lastAudit(customer.id)).action).toBe('user.password_changed');
 
-  // 2. Admin creates the first bill: ₹45,230 + 1.5% = ₹678.45 → ₹678 (rounded half up) → ₹45,908 total.
+  // 2. Admin creates the first bill: ₹45,230 + 1.5% = ₹678.45 → ₹678 (rounded half up) + ₹10 fee → ₹45,918 total.
   let bill = ok(await call('post', `/admin/cards/${card.id}/bills`, { amount: 45230, bankDueDate: '2026-12-20' }), 201);
-  expect(bill).toMatchObject({ status: 'waiting_for_approval', amountPaise: 4523000, chargePaise: 67800, totalPaise: 4590800 });
+  expect(bill).toMatchObject({ status: 'waiting_for_approval', amountPaise: 4523000, chargePaise: 67800, feePaise: 1000, totalPaise: 4591800 });
   expect((await lastAudit(bill.id)).action).toBe('bill.created');
   expect(await alertTypes(customer.id)).toEqual(['bill.waiting_approval']);
 
@@ -100,7 +100,7 @@ it('runs a bill from creation to fully repaid', async () => {
   expect(queue.body.data.map((p) => p.id)).toEqual([proof.id]);
   ok(await call('post', `/admin/proofs/${proof.id}/approve`));
   expect(await billRow(bill.id)).toMatchObject({ status: 'due', taskStatus: 'verified' });
-  expect(await walletOf(customer.id)).toBe(-4590800);
+  expect(await walletOf(customer.id)).toBe(-4591800);
   expect((await lastAudit(proof.id)).action).toBe('proof.approved');
   expect(await alertTypes(worker.id)).toEqual(['task.assigned', 'proof.approved']);
   expect(await alertTypes(customer.id)).toEqual(['bill.waiting_approval', 'bill.due']);
@@ -108,7 +108,7 @@ it('runs a bill from creation to fully repaid', async () => {
 
   // 6. Customer opens the pay screen and uploads the payment.
   const screen = ok(await call('get', `/customer/bills/${bill.id}/pay`, null, 'customer'));
-  expect(screen.amountToPayPaise).toBe(4590800);
+  expect(screen.amountToPayPaise).toBe(4591800);
   expect(screen.accounts.map((a) => a.id)).toEqual([account.id]);
   const payment = ok(await upload(`/customer/bills/${bill.id}/payments`, {
     amount: String(screen.amountToPayPaise / 100), accountId: account.id, referenceId: 'UPI434512876901',
@@ -127,8 +127,8 @@ it('runs a bill from creation to fully repaid', async () => {
   // The ledger tells the same story, and reconciliation agrees.
   const ledger = await call('get', '/customer/wallet', null, 'customer');
   expect(ledger.body.data.map((e) => [e.type, e.amountPaise, e.balanceAfterPaise])).toEqual([
-    ['payment_received', 4590800, 0],
-    ['bill_paid', -4590800, -4590800],
+    ['payment_received', 4591800, 0],
+    ['bill_paid', -4591800, -4591800],
   ]);
   expect(await findWalletMismatches(db.sequelize)).toEqual([]);
 

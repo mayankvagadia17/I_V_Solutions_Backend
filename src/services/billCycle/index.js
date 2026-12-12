@@ -3,6 +3,7 @@
 const { sequelize, User, Card, Bill } = require('../../models');
 const ApiError = require('../../utils/ApiError');
 const { ROLES, ACCOUNT_STATUS, BILL_STATUS } = require('../../utils/constants');
+const env = require('../../config/env');
 const { toPaise, chargePaise } = require('../../utils/money');
 const serialize = require('../../utils/serialize');
 const audit = require('../audit');
@@ -14,11 +15,12 @@ const { WAITING_FOR_APPROVAL, DECLINED, WITH_WORKER } = BILL_STATUS;
 // Editing stops once proof is sent (decision 9).
 const EDITABLE = [WAITING_FOR_APPROVAL, DECLINED, WITH_WORKER];
 
-// Charge rate copied from the card; repay due date = bank due date (decision 11).
-function amounts(amount, rateBps) {
+// Charge rate copied from the card, plus the flat bill fee; repay due date = bank due date (decision 11).
+// An edited bill keeps the fee it was created with.
+function amounts(amount, rateBps, feePaise = toPaise(env.BILL_FEE)) {
   const amountPaise = toPaise(amount);
   const charge = chargePaise(amountPaise, rateBps);
-  return { amountPaise, chargePaise: charge, totalPaise: amountPaise + charge };
+  return { amountPaise, chargePaise: charge, feePaise, totalPaise: amountPaise + charge + feePaise };
 }
 
 const waitingForApproval = (bill, card) => ({
@@ -111,7 +113,7 @@ function edit(billId, { amount, bankDueDate }, ctx) {
     if (!EDITABLE.includes(bill.status)) throw invalidState(`Bill is ${bill.status}: it cannot be edited once proof is sent`);
 
     const changes = {};
-    if (amount !== undefined && toPaise(amount) !== bill.amountPaise) Object.assign(changes, amounts(amount, bill.chargeRateBps));
+    if (amount !== undefined && toPaise(amount) !== bill.amountPaise) Object.assign(changes, amounts(amount, bill.chargeRateBps, bill.feePaise));
     if (bankDueDate !== undefined && bankDueDate !== bill.bankDueDate) Object.assign(changes, { bankDueDate, repayDueDate: bankDueDate });
     if (!Object.keys(changes).length) return view(bill.id, transaction);
 

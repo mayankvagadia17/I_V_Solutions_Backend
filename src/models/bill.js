@@ -12,6 +12,8 @@ module.exports = (sequelize, DataTypes) => {
       amountPaise: { type: DataTypes.BIGINT, allowNull: false },
       chargeRateBps: { type: DataTypes.INTEGER, allowNull: false },
       chargePaise: { type: DataTypes.BIGINT, allowNull: false },
+      // Flat fee per bill (BILL_FEE when the bill was created).
+      feePaise: { type: DataTypes.BIGINT, allowNull: false, defaultValue: 0 },
       totalPaise: { type: DataTypes.BIGINT, allowNull: false },
       // Wallet credit (an earlier overpayment) used to pay this bill.
       creditAppliedPaise: { type: DataTypes.BIGINT, allowNull: false, defaultValue: 0 },
