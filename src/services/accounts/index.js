@@ -1,5 +1,6 @@
-// Business receiving accounts (bank / UPI) with an optional QR image. The balance is typed in by the
-// admin and never calculated: every change to it needs a reason and is audited with before and after.
+// Business accounts (bank / UPI) with an optional QR image. The balance starts as typed in by the admin,
+// then moves with approved money (move): − card bills paid from it, + customer payments into it.
+// The admin can still correct it; every manual change needs a reason and is audited with before and after.
 const { QueryTypes, UniqueConstraintError } = require('sequelize');
 const { sequelize, Account } = require('../../models');
 const ApiError = require('../../utils/ApiError');
@@ -17,6 +18,15 @@ const upiTaken = (err) => {
 };
 
 const notFound = () => new ApiError(404, 'NOT_FOUND', 'Account not found');
+
+// Inside an approval's transaction: one atomic UPDATE (the row lock is taken by it), returns the new balance.
+async function move(accountId, deltaPaise, transaction) {
+  const [row] = await sequelize.query(
+    'UPDATE accounts SET balance_paise = balance_paise + :delta, updated_at = now() WHERE id = :accountId RETURNING balance_paise',
+    { replacements: { accountId, delta: deltaPaise }, type: QueryTypes.SELECT, transaction }
+  );
+  return Number(row.balance_paise);
+}
 
 async function list(query) {
   const { rows, count } = await Account.findAndCountAll({
@@ -126,4 +136,4 @@ async function listForWorker() {
   return rows.map((a) => ({ id: a.id, name: a.name, bankName: a.bankName ?? null, accountLast4: a.accountLast4 ?? null, upiId: a.upiId ?? null }));
 }
 
-module.exports = { list, get, create, update, setQr, readQr, listForWorker };
+module.exports = { list, get, create, update, setQr, readQr, listForWorker, move };

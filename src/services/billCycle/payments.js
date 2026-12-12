@@ -10,6 +10,7 @@ const serialize = require('../../utils/serialize');
 const storage = require('../storage');
 const audit = require('../audit');
 const wallet = require('../wallet');
+const accounts = require('../accounts');
 const { notify, notifyAdmins } = require('../notification');
 const { label } = require('../assignment');
 const { invalidState, lockBill, view, history } = require('./shared');
@@ -178,11 +179,13 @@ function approve(paymentId, ctx) {
       await history(bill, from, ctx, null, transaction);
     }
     await applyCredit(payment.customerId, ctx, transaction);
+    // The customer paid into this business account.
+    const accountBalanceAfterPaise = await accounts.move(payment.accountId, payment.amountPaise, transaction);
     await audit.record(
       {
         ...ctx, action: 'payment.approved', entityType: 'customer_payment', entityId: payment.id,
         before: { status: UNDER_REVIEW, billStatus: from },
-        after: { status: VERIFIED, billStatus: bill.status, walletEntryId: entry.id, walletAmountPaise: entry.amountPaise, walletBalanceAfterPaise: entry.balanceAfterPaise },
+        after: { status: VERIFIED, billStatus: bill.status, walletEntryId: entry.id, walletAmountPaise: entry.amountPaise, walletBalanceAfterPaise: entry.balanceAfterPaise, accountId: payment.accountId, accountBalanceAfterPaise },
       },
       transaction
     );

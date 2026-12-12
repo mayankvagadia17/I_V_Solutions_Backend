@@ -13,6 +13,7 @@ const { notify, notifyAdmins } = require('../notification');
 const { label } = require('../assignment');
 const { invalidState, lockBill, view, history } = require('./shared');
 const tasks = require('./tasks');
+const accounts = require('../accounts');
 const { stillOwed, applyCredit, lockCustomer } = require('./payments');
 
 const { WITH_WORKER, PROOF_TO_REVIEW, DUE } = BILL_STATUS;
@@ -112,11 +113,13 @@ function approve(proofId, ctx) {
     await history(bill, PROOF_TO_REVIEW, ctx, null, transaction);
     await applyCredit(bill.customerId, ctx, transaction);
     await bill.reload({ transaction });
+    // The card bill was paid out of this business account.
+    const accountBalanceAfterPaise = await accounts.move(proof.paidFromAccountId, -proof.amountPaise, transaction);
     await audit.record(
       {
         ...ctx, action: 'proof.approved', entityType: 'worker_proof', entityId: proof.id,
         before: { status: PROOF_STATUS.SUBMITTED, billStatus: PROOF_TO_REVIEW },
-        after: { status: PROOF_STATUS.APPROVED, billStatus: bill.status, walletEntryId: entry.id, walletAmountPaise: entry.amountPaise, walletBalanceAfterPaise: entry.balanceAfterPaise },
+        after: { status: PROOF_STATUS.APPROVED, billStatus: bill.status, walletEntryId: entry.id, walletAmountPaise: entry.amountPaise, walletBalanceAfterPaise: entry.balanceAfterPaise, accountId: proof.paidFromAccountId, accountBalanceAfterPaise },
       },
       transaction
     );

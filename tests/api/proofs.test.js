@@ -147,6 +147,7 @@ describe('POST /worker/tasks/:id/proof', () => {
 
 describe('admin proof review', () => {
   const sent = async () => (await submit()).body.data.proof;
+const accountBalance = async (a) => Number((await db.Account.findByPk(a.id)).balancePaise);
 
   it('lists proofs waiting for review (oldest first) with a private screenshot link', async () => {
     const proof = await sent();
@@ -174,6 +175,7 @@ describe('admin proof review', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.proof).toMatchObject({ status: 'approved' });
     expect(res.body.data.bill).toMatchObject({ status: 'due', taskStatus: 'verified' });
+    expect(await accountBalance(account)).toBe(-4523000); // the card bill was paid out of this account
 
     const c = await db.Customer.findByPk(customer.id);
     expect(c.walletBalancePaise).toBe(-4590800);
@@ -214,6 +216,7 @@ describe('admin proof review', () => {
     const res = await call('post', `/admin/proofs/${proof.id}/reject`, { reason });
     expect(res.body.data.proof).toMatchObject({ status: 'rejected', rejectReason: reason });
     expect(res.body.data.bill).toMatchObject({ status: 'with_worker', taskStatus: 'rejected', workerId: worker.id });
+    expect(await accountBalance(account)).toBe(0); // a rejected proof moves no money
     expect(await notes(worker.id)).toEqual([expect.objectContaining({ type: 'proof.rejected', title: 'Proof rejected', body: reason })]);
     expect(await db.WalletEntry.count()).toBe(0);
 

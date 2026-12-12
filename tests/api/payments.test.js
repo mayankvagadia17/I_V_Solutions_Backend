@@ -47,6 +47,7 @@ const pay = (billId = bill.id, over = {}, { as = customer, key = newKey(), file 
 };
 const notes = (userId) => db.Notification.findAll({ where: { userId }, order: [['createdAt', 'ASC']] });
 const balance = async () => (await db.Customer.findByPk(customer.id)).walletBalancePaise;
+const accountBalance = async (a) => Number((await db.Account.findByPk(a.id)).balancePaise);
 
 describe('GET /customer/bills/:id/pay', () => {
   it('shows the amount to pay (bill + charge) and every active account, with a QR link when it has one', async () => {
@@ -159,6 +160,7 @@ describe('admin payment review', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.payment).toMatchObject({ status: 'verified' });
     expect(res.body.data.bill).toMatchObject({ status: 'paid' });
+    expect(await accountBalance(account)).toBe(4590800); // the customer paid into this account
 
     expect(await balance()).toBe(0);
     expect(await db.WalletEntry.findOne({ where: { customerPaymentId: p.id } })).toMatchObject({ type: 'payment_received', amountPaise: 4590800, balanceAfterPaise: 0 });
@@ -198,6 +200,7 @@ describe('admin payment review', () => {
     expect(res.body.data.payment).toMatchObject({ status: 'rejected', rejectReason: reason });
     expect(res.body.data.bill.status).toBe('due');
     expect(await balance()).toBe(-4590800);
+    expect(await accountBalance(account)).toBe(0);
     expect(await notes(customer.id)).toEqual([expect.objectContaining({ type: 'payment.rejected', title: 'Payment rejected', body: reason })]);
 
     expect((await pay(bill.id, { referenceId: 'UPI9999' })).status).toBe(201);
