@@ -74,6 +74,8 @@ function addMonthlyBill(customerId, { cardId, ...input }, ctx) {
 
     const bill = await create(card, input, WITH_WORKER, ctx, transaction);
     await assignment.autoAssign(bill, card, ctx, transaction);
+    const customer = await User.findByPk(customerId, { attributes: ['name'], transaction });
+    await notifyAdmins({ type: 'bill.added_by_customer', title: 'Customer added a bill', body: `${customer.name}: ${assignment.label(bill, card)} ${serialize.money('total', bill.totalPaise).total}`, data: { screen: 'admin.bill', billId: bill.id } }, transaction);
     return view(bill.id, transaction);
   });
 }

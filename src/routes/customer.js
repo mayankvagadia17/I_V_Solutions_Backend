@@ -11,6 +11,7 @@ const bills = require('../controllers/customer/billsController');
 const pay = require('../controllers/customer/paymentsController');
 const home = require('../controllers/customer/homeController');
 const alerts = require('../controllers/alertsController');
+const cards = require('../controllers/customer/cardsController');
 
 const router = Router();
 router.use(auth, requireRole(ROLES.CUSTOMER), requirePasswordChanged, idempotency());
@@ -23,6 +24,9 @@ router.get('/profile', home.profile);
 router.get('/alerts', validate(v.alerts, 'query'), alerts.list);
 router.post('/alerts/read-all', validate(v.noBody), alerts.readAll);
 router.post('/alerts/:id/read', id, validate(v.noBody), alerts.read);
+
+router.post('/cards', keyed, validate(v.addCard), cards.add);
+router.post('/cards/:id/deactivate', keyed, id, validate(v.noBody), cards.deactivate);
 
 router.get('/bills', validate(v.listBills, 'query'), bills.list);
 router.get('/bills/:id', id, bills.get);

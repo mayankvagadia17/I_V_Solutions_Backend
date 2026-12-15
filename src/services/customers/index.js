@@ -7,6 +7,8 @@ const { percentToBps } = require('../../utils/money');
 const { order, pageOptions, listResult, userSearch } = require('../../utils/list');
 const serialize = require('../../utils/serialize');
 const audit = require('../audit');
+const env = require('../../config/env');
+const { notifyAdmins } = require('../notification');
 
 const RECENT_BILLS = 10;
 const SORT_COLUMNS = { walletBalance: [{ model: Customer, as: 'customer' }, 'walletBalancePaise'] };
@@ -86,4 +88,37 @@ async function updateCard(cardId, { chargePercent, ...changes }, ctx) {
     .catch(cardTaken);
 }
 
-module.exports = { list, get, addCard, updateCard };
+const toAdmins = (type, title, body, customerId, transaction) =>
+  notifyAdmins({ type, title, body, data: { screen: 'admin.customer', customerId } }, transaction);
+
+// Customer adds their own card: active at once, at the default rate, admins told.
+async function addOwnCard(customerId, { name, last4 }, ctx) {
+  return sequelize
+    .transaction(async (transaction) => {
+      const user = await User.findOne({ where: { id: customerId, role: ROLES.CUSTOMER }, transaction, lock: transaction.LOCK.SHARE });
+      const card = await Card.create({ customerId, name, last4, chargeRateBps: percentToBps(env.CUSTOMER_CARD_RATE) }, { transaction });
+      const after = serialize.card(card);
+      await audit.record({ ...ctx, action: 'card.created', entityType: 'card', entityId: card.id, after }, transaction);
+      await toAdmins('card.added_by_customer', 'Customer added a card', `${user.name}: ${name} ••${last4}`, customerId, transaction);
+      return after;
+    })
+    .catch(cardTaken);
+}
+
+// Customer deactivates their own card. Open bills on it carry on; no new bills. Only an admin reactivates.
+async function deactivateOwnCard(customerId, cardId, ctx) {
+  return sequelize.transaction(async (transaction) => {
+    const card = await Card.findOne({ where: { id: cardId, customerId }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!card) throw new ApiError(404, 'NOT_FOUND', 'Card not found');
+    if (card.status !== ACCOUNT_STATUS.ACTIVE) throw new ApiError(409, 'INVALID_STATE', 'Card is already inactive');
+    const before = serialize.card(card);
+    await card.update({ status: ACCOUNT_STATUS.INACTIVE }, { transaction });
+    const after = serialize.card(card);
+    await audit.record({ ...ctx, action: 'card.updated', entityType: 'card', entityId: card.id, before, after }, transaction);
+    const user = await User.findByPk(customerId, { attributes: ['name'], transaction });
+    await toAdmins('card.deactivated_by_customer', 'Customer deactivated a card', `${user.name}: ${card.name} ••${card.last4}`, customerId, transaction);
+    return after;
+  });
+}
+
+module.exports = { list, get, addCard, updateCard, addOwnCard, deactivateOwnCard };

@@ -28,6 +28,8 @@ const schema = Joi.object({
   PART_PAYMENTS_ENABLED: Joi.boolean().default(false),
   // Flat fee in rupees added to every new bill (total = bill + charge + fee). Existing bills keep theirs.
   BILL_FEE: Joi.number().min(0).precision(2).default(10),
+  // Charge percent on a card the customer adds themselves. Admin-made cards keep the rate the admin sets.
+  CUSTOMER_CARD_RATE: Joi.number().min(0).max(100).precision(2).default(1.5),
   // Scheduled jobs (section 9). Safe on every instance (advisory locks); set false to run them elsewhere.
   JOBS_ENABLED: Joi.boolean().default(true),
 }).unknown(true);

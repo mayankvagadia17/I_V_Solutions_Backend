@@ -1,7 +1,8 @@
 const Joi = require('joi');
-const { uuid, idParam, reason, date, billAmount, noBody, listQuery, referenceId, billStatus, BILL_SORT, alertsQuery } = require('./common');
+const { last4, uuid, idParam, reason, date, billAmount, noBody, listQuery, referenceId, billStatus, BILL_SORT, alertsQuery } = require('./common');
 
 module.exports = {
+  addCard: Joi.object({ name: Joi.string().trim().min(2).max(60).required(), last4: last4.required() }),
   idParam,
   noBody,
   declineBill: Joi.object({ reason: reason.required() }),

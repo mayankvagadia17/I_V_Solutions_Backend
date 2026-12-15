@@ -161,6 +161,14 @@ const flow = {
       body: { cardId: '{{cardId}}', amount: 38750.5, bankDueDate: '2027-01-18' },
       checks: ["pm.test('auto-assigned', () => pm.expect(b.data.status).to.equal('with_worker'));"],
     }),
+    r('customer', 'Add own card', 'POST', '/customer/cards', 'Customer adds a card: active at once at CUSTOMER_CARD_RATE (1.5%); the admins are alerted.', {
+      body: { name: 'SBI SimplyClick', last4: '7788' },
+      checks: ["pm.test('active', () => pm.expect(b.data.status).to.equal('active'));", "pm.collectionVariables.set('ownCardId', b.data.id);"],
+    }),
+    r('customer', 'Deactivate own card', 'POST', '/customer/cards/{{ownCardId}}/deactivate', 'Customer deactivates an own card: open bills carry on, no new bills; only an admin reactivates. The admins are alerted.', {
+      status: 200,
+      checks: ["pm.test('inactive', () => pm.expect(b.data.status).to.equal('inactive'));"],
+    }),
     r('admin', 'Reset user password', 'POST', '/admin/users/{{customerId}}/reset-password', 'Forgot password: set a temporary password for a worker or customer; revokes their tokens.', { body: { tempPassword: '{{tempPassword}}' } }),
   ],
 };
