@@ -15,7 +15,7 @@ async function lockBill(where, transaction, notFoundMessage = 'Bill not found') 
 async function view(id, transaction) {
   const bill = await Bill.findByPk(id, {
     include: [
-      { model: Card, as: 'card', attributes: ['name', 'last4'] },
+      { model: Card, as: 'card', attributes: ['name', 'last4', 'holderName', 'holderMobile'] },
       { model: User, as: 'worker', attributes: ['id', 'name'] },
     ],
     transaction,

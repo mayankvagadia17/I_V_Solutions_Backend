@@ -8,6 +8,7 @@ const { toPaise, chargePaise } = require('../../utils/money');
 const serialize = require('../../utils/serialize');
 const audit = require('../audit');
 const assignment = require('../assignment');
+const customers = require('../customers');
 const { notify, notifyAdmins } = require('../notification');
 const { invalidState, lockBill, view, history } = require('./shared');
 
@@ -66,9 +67,12 @@ function createFirstBill(cardId, input, ctx) {
 }
 
 // Customer: this month's bill counts as approval and is auto-assigned in the same transaction (decision 8).
-function addMonthlyBill(customerId, { cardId, ...input }, ctx) {
+// A new card typed on the bill (card) is found or created first, at the customer card rate.
+function addMonthlyBill(customerId, { cardId, card: newCard, ...input }, ctx) {
   return sequelize.transaction(async (transaction) => {
-    const card = await Card.findOne({ where: { id: cardId, customerId }, transaction, lock: transaction.LOCK.SHARE });
+    const card = newCard
+      ? await customers.findOrCreateOwnCard(customerId, newCard, ctx, transaction)
+      : await Card.findOne({ where: { id: cardId, customerId }, transaction, lock: transaction.LOCK.SHARE });
     if (!card) throw new ApiError(404, 'NOT_FOUND', 'Card not found');
     if (card.status !== ACCOUNT_STATUS.ACTIVE) throw invalidState('Card is inactive');
 
@@ -77,7 +81,7 @@ function addMonthlyBill(customerId, { cardId, ...input }, ctx) {
     const customer = await User.findByPk(customerId, { attributes: ['name'], transaction });
     await notifyAdmins({ type: 'bill.added_by_customer', title: 'Customer added a bill', body: `${customer.name}: ${assignment.label(bill, card)} ${serialize.money('total', bill.totalPaise).total}`, data: { screen: 'admin.bill', billId: bill.id } }, transaction);
     return view(bill.id, transaction);
-  });
+  }).catch(customers.cardTaken);
 }
 
 function approve(customerId, billId, ctx) {

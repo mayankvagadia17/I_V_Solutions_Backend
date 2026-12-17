@@ -8,6 +8,8 @@ const card = (c) => ({
   customerId: c.customerId,
   name: c.name,
   last4: c.last4,
+  holderName: c.holderName ?? null,
+  holderMobile: c.holderMobile ?? null,
   chargeRateBps: c.chargeRateBps,
   chargePercent: c.chargeRateBps / 100,
   status: c.status,
@@ -18,7 +20,7 @@ const bill = (b) => ({
   id: b.id,
   customerId: b.customerId,
   cardId: b.cardId,
-  ...(b.card && { card: { name: b.card.name, last4: b.card.last4 } }),
+  ...(b.card && { card: cardOf(b) }),
   workerId: b.workerId ?? null,
   ...(b.worker && { worker: { id: b.worker.id, name: b.worker.name } }),
   ...(b.customer?.user && { customer: { id: b.customerId, name: b.customer.user.name, mobile: b.customer.user.mobile } }),
@@ -53,7 +55,13 @@ const account = (a) => ({
   updatedAt: a.updatedAt,
 });
 
-const cardOf = (b) => b.card && { name: b.card.name, last4: b.card.last4 };
+// Holder details only where the query loaded them (bill views for the customer and admin).
+const cardOf = (b) =>
+  b.card && {
+    name: b.card.name,
+    last4: b.card.last4,
+    ...(b.card.holderName !== undefined && { holderName: b.card.holderName, holderMobile: b.card.holderMobile }),
+  };
 
 // A worker's view of a bill: what to pay at the bank (no charge, no wallet).
 const task = (b) => ({

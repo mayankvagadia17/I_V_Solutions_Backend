@@ -169,7 +169,7 @@ describe('customer reads', () => {
     expect(res.body.data).toEqual({
       id: customer.id, name: 'Ramesh Patel', mobile: '9988776655',
       cards: [
-        { id: card.id, name: 'HDFC Millennia', last4: '4821', chargePercent: 1.5, status: 'active' },
+        { id: card.id, name: 'HDFC Millennia', last4: '4821', holderName: null, holderMobile: null, chargePercent: 1.5, status: 'active' },
         expect.objectContaining({ name: 'SBI Cashback', chargePercent: 2, status: 'inactive' }),
       ],
     });

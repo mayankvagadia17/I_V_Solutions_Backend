@@ -8,7 +8,7 @@ const serialize = require('../../utils/serialize');
 const { stillOwed } = require('./payments');
 
 const SORT_COLUMNS = { total: 'totalPaise' };
-const CARD = { model: Card, as: 'card', attributes: ['name', 'last4'] };
+const CARD = { model: Card, as: 'card', attributes: ['name', 'last4', 'holderName', 'holderMobile'] };
 const CUSTOMER = { model: Customer, as: 'customer', attributes: ['userId'], include: [{ model: User, as: 'user', attributes: ['name', 'mobile'] }] };
 const WORKER = { model: User, as: 'worker', attributes: ['id', 'name'] };
 

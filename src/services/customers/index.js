@@ -1,5 +1,5 @@
 // Admin view of customers and their cards. Creating and editing the customer's user row is in services/users.
-const { UniqueConstraintError } = require('sequelize');
+const { Op, UniqueConstraintError } = require('sequelize');
 const { sequelize, User, Customer, Card, Bill } = require('../../models');
 const ApiError = require('../../utils/ApiError');
 const { ROLES, ACCOUNT_STATUS } = require('../../utils/constants');
@@ -57,14 +57,14 @@ const cardTaken = (err) => {
 };
 
 // Only the name and last 4 digits are stored (validators reject anything longer).
-async function addCard(customerId, { name, last4, chargePercent }, ctx) {
+async function addCard(customerId, { name, last4, chargePercent, ...holder }, ctx) {
   return sequelize
     .transaction(async (transaction) => {
       const user = await User.findOne({ where: { id: customerId, role: ROLES.CUSTOMER }, transaction, lock: transaction.LOCK.SHARE });
       if (!user) throw new ApiError(404, 'NOT_FOUND', 'Customer not found');
       if (user.status !== ACCOUNT_STATUS.ACTIVE) throw new ApiError(409, 'INVALID_STATE', 'Customer is inactive');
 
-      const card = await Card.create({ customerId, name, last4, chargeRateBps: percentToBps(chargePercent) }, { transaction });
+      const card = await Card.create({ customerId, name, last4, ...holder, chargeRateBps: percentToBps(chargePercent) }, { transaction });
       const after = serialize.card(card);
       await audit.record({ ...ctx, action: 'card.created', entityType: 'card', entityId: card.id, after }, transaction);
       return after;
@@ -91,17 +91,29 @@ async function updateCard(cardId, { chargePercent, ...changes }, ctx) {
 const toAdmins = (type, title, body, customerId, transaction) =>
   notifyAdmins({ type, title, body, data: { screen: 'admin.customer', customerId } }, transaction);
 
-// Customer adds their own card: active at once, at the default rate, admins told.
-async function addOwnCard(customerId, { name, last4 }, ctx) {
+// Customer's new card: active at once, at the default rate, audited, admins told. Inside the caller's transaction.
+async function createOwnCard(customerId, input, ctx, transaction) {
+  const user = await User.findByPk(customerId, { attributes: ['name'], transaction });
+  const card = await Card.create({ customerId, ...input, chargeRateBps: percentToBps(env.CUSTOMER_CARD_RATE) }, { transaction });
+  await audit.record({ ...ctx, action: 'card.created', entityType: 'card', entityId: card.id, after: serialize.card(card) }, transaction);
+  await toAdmins('card.added_by_customer', 'Customer added a card', `${user.name}: ${card.name} ••${card.last4}`, customerId, transaction);
+  return card;
+}
+
+// A card typed on a new bill: the customer's card with the same bank name (any case) and last 4, else a new one.
+// The holder details of an existing card are kept.
+async function findOrCreateOwnCard(customerId, input, ctx, transaction) {
+  const existing = await Card.findOne({
+    where: { customerId, last4: input.last4, [Op.and]: sequelize.where(sequelize.fn('lower', sequelize.col('name')), input.name.toLowerCase()) },
+    transaction,
+    lock: transaction.LOCK.SHARE,
+  });
+  return existing ?? createOwnCard(customerId, input, ctx, transaction);
+}
+
+async function addOwnCard(customerId, input, ctx) {
   return sequelize
-    .transaction(async (transaction) => {
-      const user = await User.findOne({ where: { id: customerId, role: ROLES.CUSTOMER }, transaction, lock: transaction.LOCK.SHARE });
-      const card = await Card.create({ customerId, name, last4, chargeRateBps: percentToBps(env.CUSTOMER_CARD_RATE) }, { transaction });
-      const after = serialize.card(card);
-      await audit.record({ ...ctx, action: 'card.created', entityType: 'card', entityId: card.id, after }, transaction);
-      await toAdmins('card.added_by_customer', 'Customer added a card', `${user.name}: ${name} ••${last4}`, customerId, transaction);
-      return after;
-    })
+    .transaction(async (transaction) => serialize.card(await createOwnCard(customerId, input, ctx, transaction)))
     .catch(cardTaken);
 }
 
@@ -121,4 +133,4 @@ async function deactivateOwnCard(customerId, cardId, ctx) {
   });
 }
 
-module.exports = { list, get, addCard, updateCard, addOwnCard, deactivateOwnCard };
+module.exports = { list, get, addCard, updateCard, addOwnCard, findOrCreateOwnCard, deactivateOwnCard, cardTaken };

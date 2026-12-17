@@ -82,7 +82,7 @@ async function customerProfile(customerId) {
     id: user.id,
     name: user.name,
     mobile: user.mobile,
-    cards: user.customer.cards.map(({ id, name, last4, chargeRateBps, status }) => ({ id, name, last4, chargePercent: chargeRateBps / 100, status })),
+    cards: user.customer.cards.map(({ id, name, last4, holderName, holderMobile, chargeRateBps, status }) => ({ id, name, last4, holderName: holderName ?? null, holderMobile: holderMobile ?? null, chargePercent: chargeRateBps / 100, status })),
   };
 }
 

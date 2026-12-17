@@ -162,8 +162,12 @@ const flow = {
       checks: ["pm.test('auto-assigned', () => pm.expect(b.data.status).to.equal('with_worker'));"],
     }),
     r('customer', 'Add own card', 'POST', '/customer/cards', 'Customer adds a card: active at once at CUSTOMER_CARD_RATE (1.5%); the admins are alerted.', {
-      body: { name: 'SBI SimplyClick', last4: '7788' },
+      body: { name: 'SBI SimplyClick', last4: '7788', holderName: 'Sunita Patel', holderMobile: '9123456780' },
       checks: ["pm.test('active', () => pm.expect(b.data.status).to.equal('active'));", "pm.collectionVariables.set('ownCardId', b.data.id);"],
+    }),
+    r('customer', 'Add bill with a new card', 'POST', '/customer/bills', 'A bill with the card typed in (bank name, last 4, holder name, holder mobile) instead of cardId: the card is found by bank name + last 4 or created at 1.5%, then the bill goes to a worker.', {
+      body: { card: { name: 'ICICI Amazon Pay', last4: '9911', holderName: 'Sunita Patel', holderMobile: '9123456780' }, amount: 5000, bankDueDate: '2027-01-20' },
+      checks: ["pm.test('holder on bill', () => pm.expect(b.data.card.holderName).to.equal('Sunita Patel'));"],
     }),
     r('customer', 'Deactivate own card', 'POST', '/customer/cards/{{ownCardId}}/deactivate', 'Customer deactivates an own card: open bills carry on, no new bills; only an admin reactivates. The admins are alerted.', {
       status: 200,

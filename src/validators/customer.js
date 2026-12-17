@@ -1,8 +1,16 @@
 const Joi = require('joi');
-const { last4, uuid, idParam, reason, date, billAmount, noBody, listQuery, referenceId, billStatus, BILL_SORT, alertsQuery } = require('./common');
+const { last4, name, mobile, uuid, idParam, reason, date, billAmount, noBody, listQuery, referenceId, billStatus, BILL_SORT, alertsQuery } = require('./common');
+
+// Bank name, last 4 digits and who holds the card: all required when the customer adds one.
+const newCard = Joi.object({
+  name: Joi.string().trim().min(2).max(60).required(),
+  last4: last4.required(),
+  holderName: name.required(),
+  holderMobile: mobile.required(),
+});
 
 module.exports = {
-  addCard: Joi.object({ name: Joi.string().trim().min(2).max(60).required(), last4: last4.required() }),
+  addCard: newCard,
   idParam,
   noBody,
   declineBill: Joi.object({ reason: reason.required() }),
@@ -11,5 +19,6 @@ module.exports = {
   listBills: listQuery(BILL_SORT, { status: billStatus, cardId: uuid }),
   alerts: alertsQuery,
   wallet: listQuery(['createdAt'], {}, '-createdAt'),
-  addBill: Joi.object({ cardId: uuid.required(), amount: billAmount.required(), bankDueDate: date.required() }),
+  // A saved card (cardId) or a new one typed on the bill (card), not both.
+  addBill: Joi.object({ cardId: uuid, card: newCard, amount: billAmount.required(), bankDueDate: date.required() }).xor('cardId', 'card'),
 };
