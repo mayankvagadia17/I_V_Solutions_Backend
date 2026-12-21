@@ -104,6 +104,44 @@ describe('accounts CRUD', () => {
     ]);
   });
 
+  it('exports the transactions of a period as CSV', async () => {
+    const g = await fx.graph();
+    const proof = await fx.proof({ billId: g.bill.id, workerId: g.worker.id, accountId: g.account.id });
+    const payment = await fx.payment({ billId: g.bill.id, customerId: g.customer.userId, accountId: g.account.id });
+    await db.sequelize.query("UPDATE worker_proofs SET created_at = created_at - interval '40 days' WHERE id = :id", { replacements: { id: proof.id } });
+    const url = `/accounts/${g.account.id}/transactions/export`;
+
+    const all = await call('get', url);
+    expect(all.status).toBe(200);
+    expect(all.headers['content-type']).toMatch(/text\/csv/);
+    const lines = all.text.trim().split('\r\n');
+    expect(lines).toHaveLength(3);
+    expect(all.text.startsWith('\uFEFF')).toBe(true); // trim() above drops the BOM
+    expect(lines[0]).toBe('Date,Type,Customer,Card,Worker,Worker mobile,Reference ID,Status,In (Rs),Out (Rs)');
+    expect(lines[1]).toContain(`Card bill paid`);
+    expect(lines[1]).toContain(`,${g.worker.name},${g.worker.mobile},`);
+    expect(lines[1]).toMatch(new RegExp(`${proof.referenceId},submitted,,45230\\.00$`));
+    expect(lines[2]).toMatch(new RegExp(`${payment.referenceId},under_review,45908\\.00,$`));
+
+    for (const period of ['today', 'week', 'month']) {
+      const res = await call('get', `${url}?period=${period}`);
+      expect(res.text.trim().split('\r\n')).toHaveLength(2); // the 40-day-old proof is left out
+      expect(res.text).toContain(payment.referenceId);
+    }
+    expect((await call('get', `${url}?period=year`)).status).toBe(400);
+    expect((await call('get', '/accounts/00000000-0000-4000-8000-000000000999/transactions/export')).status).toBe(404);
+    expect((await call('get', url, undefined, { as: await makeUser('customer') })).status).toBe(403);
+  });
+
+  it('a period starts at India midnight: today, Monday of this week, the 1st of this month', () => {
+    const { periodStart } = require('../../src/services/accounts');
+    expect(periodStart('today', '2026-12-18').toISOString()).toBe('2026-12-17T18:30:00.000Z'); // a Friday
+    expect(periodStart('week', '2026-12-18').toISOString()).toBe('2026-12-13T18:30:00.000Z'); // Monday 14 Dec
+    expect(periodStart('week', '2026-12-20').toISOString()).toBe('2026-12-13T18:30:00.000Z'); // Sunday belongs to the same week
+    expect(periodStart('month', '2026-12-18').toISOString()).toBe('2026-11-30T18:30:00.000Z');
+    expect(periodStart('all')).toBeNull();
+  });
+
   it('404 unknown account; admin only; a repeated create makes one account', async () => {
     expect((await call('get', '/accounts/00000000-0000-4000-8000-000000000999')).status).toBe(404);
     expect((await call('patch', '/accounts/00000000-0000-4000-8000-000000000999', { name: 'Nope Nope' })).status).toBe(404);

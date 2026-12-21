@@ -54,6 +54,7 @@ module.exports = {
   noBody,
 
   listAccounts: listQuery(['name', 'createdAt'], { status }, 'name'),
+  exportTransactions: Joi.object({ period: Joi.string().valid('today', 'week', 'month', 'all').default('all') }),
   createAccount: Joi.object({
     name: accountName.required(),
     holderName: name.required(),

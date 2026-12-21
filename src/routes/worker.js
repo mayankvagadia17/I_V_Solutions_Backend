@@ -21,6 +21,7 @@ router.get('/tasks/:id', id, tasks.get);
 // idempotency() again: the router-level one cannot see the file until uploadImage has parsed it.
 router.post('/tasks/:id/proof', id, ...uploadImage('screenshot'), validate(v.submitProof), idempotency({ required: true }), tasks.submitProof);
 router.get('/history', validate(v.history, 'query'), tasks.history);
+router.get('/history/export', validate(v.exportHistory, 'query'), profile.exportHistory);
 
 router.get('/profile', profile.profile);
 router.get('/accounts', profile.accounts);

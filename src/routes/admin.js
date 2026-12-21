@@ -65,6 +65,7 @@ router.post('/accounts', validate(v.createAccount), accounts.create);
 router.get('/accounts/:id', id, accounts.get);
 router.patch('/accounts/:id', id, validate(v.updateAccount), accounts.update);
 router.get('/accounts/:id/qr', id, accounts.qr);
+router.get('/accounts/:id/transactions/export', id, validate(v.exportTransactions, 'query'), accounts.exportTransactions);
 // idempotency() again: the router-level one cannot see the file until uploadImage has parsed it.
 router.post('/accounts/:id/qr', id, ...uploadImage('qr'), idempotency(), accounts.uploadQr);
 

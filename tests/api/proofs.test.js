@@ -248,3 +248,29 @@ const accountBalance = async (a) => Number((await db.Account.findByPk(a.id)).bal
     expect(await auditRows({ action: 'proof.rejected' })).toHaveLength(1);
   });
 });
+
+describe('GET /worker/history/export', () => {
+  it('exports only own proofs of the period as CSV; workers only', async () => {
+    const g = await fx.graph();
+    const me = await makeUser('worker'); // graph's worker still has a temporary password
+    const other = await makeUser('worker');
+    const mine = await fx.proof({ billId: g.bill.id, workerId: me.id, accountId: g.account.id });
+    const otherBill = await fx.bill({ customerId: g.customer.userId, cardId: g.card.id, createdBy: g.admin.id });
+    const theirs = await fx.proof({ billId: otherBill.id, workerId: other.id, accountId: g.account.id });
+    const get = (q = '', as = me) => api().get(`/api/v1/worker/history/export${q}`).set(bearer(as));
+
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/text\/csv/);
+    const lines = res.text.trim().split('\r\n');
+    expect(lines[0]).toContain('Date,Customer,Card,Paid from,Reference ID,Status,Amount (Rs)');
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toMatch(new RegExp(`${g.account.name},${mine.referenceId},submitted,45230\\.00$`));
+    expect(res.text).not.toContain(theirs.referenceId);
+
+    await db.sequelize.query("UPDATE worker_proofs SET created_at = created_at - interval '40 days' WHERE id = :id", { replacements: { id: mine.id } });
+    expect((await get('?period=month')).text.trim().split('\r\n')).toHaveLength(1);
+    expect((await get('?period=year')).status).toBe(400);
+    expect((await get('', await makeUser('customer'))).status).toBe(403);
+  });
+});
