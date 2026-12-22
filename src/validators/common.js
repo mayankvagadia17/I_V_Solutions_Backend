@@ -64,7 +64,15 @@ const BILL_SORT = ['createdAt', 'bankDueDate', 'repayDueDate', 'total'];
 // Own alerts, newest first; ?unread=true for unread only.
 const alertsQuery = listQuery(['createdAt'], { unread: Joi.boolean() }, '-createdAt');
 
+// Bank name, last 4 digits and who holds the card: all required when a customer or worker types one in.
+const newCard = Joi.object({
+  name: Joi.string().trim().min(2).max(60).required(),
+  last4: last4.required(),
+  holderName: name.required(),
+  holderMobile: mobile.required(),
+});
+
 // For actions that take no body (approve): anything sent is an unknown field.
 const noBody = Joi.object({});
 
-module.exports = { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, billAmount, percent, listQuery, search, referenceId, pastMoment, dateRange, noBody, billStatus, month, BILL_SORT, alertsQuery };
+module.exports = { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, billAmount, percent, listQuery, search, referenceId, pastMoment, dateRange, noBody, billStatus, month, BILL_SORT, alertsQuery, newCard };

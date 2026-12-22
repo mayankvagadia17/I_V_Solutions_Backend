@@ -226,9 +226,10 @@ async function readQr(accountId) {
 }
 
 // Worker: where they can say a card bill was paid from. Active only; no balance, no QR.
+// Worker: active accounts with their balances (read-only; also the "paid from" list).
 async function listForWorker() {
   const rows = await Account.findAll({ where: { status: 'active' }, order: [['name', 'ASC'], ['id', 'ASC']] });
-  return rows.map((a) => ({ id: a.id, name: a.name, bankName: a.bankName ?? null, accountLast4: a.accountLast4 ?? null, upiId: a.upiId ?? null }));
+  return rows.map((a) => ({ id: a.id, name: a.name, bankName: a.bankName ?? null, accountLast4: a.accountLast4 ?? null, upiId: a.upiId ?? null, ...serialize.money('balance', a.balancePaise) }));
 }
 
 module.exports = { list, get, exportTransactions, exportWorkerProofs, periodStart, create, update, setQr, readQr, listForWorker, move };

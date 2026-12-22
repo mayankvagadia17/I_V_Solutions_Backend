@@ -1,13 +1,5 @@
 const Joi = require('joi');
-const { last4, name, mobile, uuid, idParam, reason, date, billAmount, noBody, listQuery, referenceId, billStatus, BILL_SORT, alertsQuery } = require('./common');
-
-// Bank name, last 4 digits and who holds the card: all required when the customer adds one.
-const newCard = Joi.object({
-  name: Joi.string().trim().min(2).max(60).required(),
-  last4: last4.required(),
-  holderName: name.required(),
-  holderMobile: mobile.required(),
-});
+const { newCard, uuid, idParam, reason, date, billAmount, noBody, listQuery, referenceId, billStatus, BILL_SORT, alertsQuery } = require('./common');
 
 module.exports = {
   addCard: newCard,

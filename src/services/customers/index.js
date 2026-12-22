@@ -92,11 +92,19 @@ const toAdmins = (type, title, body, customerId, transaction) =>
   notifyAdmins({ type, title, body, data: { screen: 'admin.customer', customerId } }, transaction);
 
 // Customer's new card: active at once, at the default rate, audited, admins told. Inside the caller's transaction.
+// A worker may add one on the customer's behalf (while adding a bill for them); the alert says so.
 async function createOwnCard(customerId, input, ctx, transaction) {
   const user = await User.findByPk(customerId, { attributes: ['name'], transaction });
   const card = await Card.create({ customerId, ...input, chargeRateBps: percentToBps(env.CUSTOMER_CARD_RATE) }, { transaction });
   await audit.record({ ...ctx, action: 'card.created', entityType: 'card', entityId: card.id, after: serialize.card(card) }, transaction);
-  await toAdmins('card.added_by_customer', 'Customer added a card', `${user.name}: ${card.name} ••${card.last4}`, customerId, transaction);
+  const byWorker = ctx.actor.type === ROLES.WORKER;
+  await toAdmins(
+    byWorker ? 'card.added_by_worker' : 'card.added_by_customer',
+    byWorker ? 'Worker added a card for a customer' : 'Customer added a card',
+    `${user.name}: ${card.name} ••${card.last4}`,
+    customerId,
+    transaction
+  );
   return card;
 }
 
@@ -133,4 +141,22 @@ async function deactivateOwnCard(customerId, cardId, ctx) {
   });
 }
 
-module.exports = { list, get, addCard, updateCard, addOwnCard, findOrCreateOwnCard, deactivateOwnCard, cardTaken };
+// Worker: active customers to add a bill for, with their active cards. Name and mobile only.
+async function listForWorker(query) {
+  const { rows, count } = await User.findAndCountAll({
+    where: { role: ROLES.CUSTOMER, status: ACCOUNT_STATUS.ACTIVE, ...userSearch(query.search) },
+    attributes: ['id', 'name', 'mobile'],
+    include: [{ model: Customer, as: 'customer', required: true, attributes: ['userId'], include: [{ model: Card, as: 'cards', required: false, where: { status: ACCOUNT_STATUS.ACTIVE } }] }],
+    order: [...order(query.sort), ['id', 'ASC']],
+    distinct: true,
+    ...pageOptions(query),
+  });
+  return listResult(query, rows, count, (u) => ({
+    id: u.id,
+    name: u.name,
+    mobile: u.mobile,
+    cards: u.customer.cards.map(serialize.card),
+  }));
+}
+
+module.exports = { list, get, listForWorker, addCard, updateCard, addOwnCard, findOrCreateOwnCard, deactivateOwnCard, cardTaken };

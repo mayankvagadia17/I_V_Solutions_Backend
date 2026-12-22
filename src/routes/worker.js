@@ -9,6 +9,7 @@ const { ROLES } = require('../utils/constants');
 const v = require('../validators/worker');
 const tasks = require('../controllers/worker/tasksController');
 const profile = require('../controllers/worker/profileController');
+const bills = require('../controllers/worker/billsController');
 const alerts = require('../controllers/alertsController');
 
 const router = Router();
@@ -25,6 +26,11 @@ router.get('/history/export', validate(v.exportHistory, 'query'), profile.export
 
 router.get('/profile', profile.profile);
 router.get('/accounts', profile.accounts);
+router.get('/accounts/:id', id, profile.account);
+router.get('/accounts/:id/transactions/export', id, validate(v.exportTransactions, 'query'), profile.exportTransactions);
+
+router.get('/customers', validate(v.listCustomers, 'query'), bills.customers);
+router.post('/bills', idempotency({ required: true }), validate(v.addBill), bills.add);
 router.get('/alerts', validate(v.alerts, 'query'), alerts.list);
 router.post('/alerts/read-all', validate(v.noBody), alerts.readAll);
 router.post('/alerts/:id/read', id, validate(v.noBody), alerts.read);

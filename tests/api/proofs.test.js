@@ -35,11 +35,11 @@ const submit = (billId = bill.id, over = {}, { as = worker, key = newKey(), file
 const notes = (userId) => db.Notification.findAll({ where: { userId }, order: [['createdAt', 'ASC']] });
 
 describe('GET /worker/accounts', () => {
-  it('lists active accounts to pay from, without balance or QR; workers only', async () => {
+  it('lists active accounts to pay from, with balance but no QR; workers only', async () => {
     await fx.account({ name: 'Old', status: 'inactive' });
     const res = await call('get', '/worker/accounts', undefined, { as: worker });
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual([{ id: account.id, name: account.name, bankName: account.bankName ?? null, accountLast4: account.accountLast4 ?? null, upiId: account.upiId ?? null }]);
+    expect(res.body.data).toEqual([{ id: account.id, name: account.name, bankName: account.bankName ?? null, accountLast4: account.accountLast4 ?? null, upiId: account.upiId ?? null, balancePaise: 0, balance: '₹0.00' }]);
     expect((await call('get', '/worker/accounts', undefined, { as: customer })).status).toBe(403);
   });
 });
