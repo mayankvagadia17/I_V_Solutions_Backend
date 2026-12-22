@@ -72,7 +72,12 @@ const newCard = Joi.object({
   holderMobile: mobile.required(),
 });
 
+// Download period for CSV exports.
+const exportPeriod = Joi.object({ period: Joi.string().valid('today', 'week', 'month', 'all').default('all') });
+// A customer's wallet ledger, newest first.
+const walletQuery = listQuery(['createdAt'], {}, '-createdAt');
+
 // For actions that take no body (approve): anything sent is an unknown field.
 const noBody = Joi.object({});
 
-module.exports = { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, billAmount, percent, listQuery, search, referenceId, pastMoment, dateRange, noBody, billStatus, month, BILL_SORT, alertsQuery, newCard };
+module.exports = { mobile, password, name, uuid, idParam, status, last4, reason, date, rupees, billAmount, percent, listQuery, search, referenceId, pastMoment, dateRange, noBody, billStatus, month, BILL_SORT, alertsQuery, newCard, exportPeriod, walletQuery };

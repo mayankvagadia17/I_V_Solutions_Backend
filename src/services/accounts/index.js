@@ -85,7 +85,7 @@ const indiaDateTime = new Intl.DateTimeFormat('sv-SE', { timeZone: BUSINESS_TZ, 
 // One CSV cell. Text that a spreadsheet would run as a formula (= + - @) is prefixed with ' so it stays text.
 const csvCell = (value) => {
   let text = String(value ?? '');
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (/^[=+\-@\t\r]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text)) text = `'${text}`; // a plain number (−balance) stays a number
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
@@ -232,4 +232,4 @@ async function listForWorker() {
   return rows.map((a) => ({ id: a.id, name: a.name, bankName: a.bankName ?? null, accountLast4: a.accountLast4 ?? null, upiId: a.upiId ?? null, ...serialize.money('balance', a.balancePaise) }));
 }
 
-module.exports = { list, get, exportTransactions, exportWorkerProofs, periodStart, create, update, setQr, readQr, listForWorker, move };
+module.exports = { list, get, exportTransactions, exportWorkerProofs, periodStart, toCsv, indiaDateTime, create, update, setQr, readQr, listForWorker, move };

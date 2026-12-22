@@ -33,6 +33,8 @@ router.post('/users/:id/reset-password', id, validate(v.resetPassword), users.re
 router.get('/customers', validate(v.listCustomers, 'query'), customers.list);
 router.post('/customers', validate(v.createUser), users.createCustomer);
 router.get('/customers/:id', id, customers.get);
+router.get('/customers/:id/wallet', id, validate(v.wallet, 'query'), customers.wallet);
+router.get('/customers/:id/wallet/export', id, validate(v.exportWallet, 'query'), customers.exportWallet);
 router.patch('/customers/:id', id, validate(v.updateCustomer), customers.update);
 router.post('/customers/:id/cards', id, validate(v.createCard), customers.addCard);
 router.patch('/cards/:id', id, validate(v.updateCard), customers.updateCard);

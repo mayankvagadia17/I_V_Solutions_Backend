@@ -223,6 +223,69 @@ describe('admin payment review', () => {
   });
 });
 
+describe('worker payment review (same as the admin)', () => {
+  const uploaded = async () => (await pay()).body.data;
+
+  it('lists payments under review with a worker screenshot link', async () => {
+    const p = await uploaded();
+    const res = await call('get', '/worker/payments', undefined, { as: worker, key: null });
+    expect(res.body).toMatchObject({ total: 1 });
+    expect(res.body.data[0]).toMatchObject({ id: p.id, bill: { customer: { name: 'Ramesh Patel' } }, screenshotUrl: `/api/v1/worker/payments/${p.id}/screenshot` });
+    const img = await call('get', `/worker/payments/${p.id}/screenshot`, undefined, { as: worker, key: null });
+    expect(img.headers['content-type']).toBe('image/png');
+    expect(img.headers['cache-control']).toBe('private, no-store');
+    expect((await call('get', '/worker/payments', undefined, { as: customer, key: null })).status).toBe(403);
+  });
+
+  it('approve moves the wallet and account, records the worker; a later review is INVALID_STATE', async () => {
+    const p = await uploaded();
+    const res = await call('post', `/worker/payments/${p.id}/approve`, undefined, { as: worker });
+    expect(res.status).toBe(200);
+    expect(res.body.data.payment).toMatchObject({ status: 'verified', screenshotUrl: `/api/v1/worker/payments/${p.id}/screenshot` });
+    expect(res.body.data.bill.status).toBe('paid');
+    expect(await balance()).toBe(0);
+    expect(await accountBalance(account)).toBe(4590800);
+    expect((await db.CustomerPayment.findByPk(p.id)).reviewedBy).toBe(worker.id);
+    expect(await auditRows({ action: 'payment.approved' })).toEqual([expect.objectContaining({ actorType: 'worker', actorId: worker.id })]);
+    expect(await notes(customer.id)).toEqual([expect.objectContaining({ type: 'payment.approved' })]);
+    // First reviewer wins.
+    expect((await call('post', `/admin/payments/${p.id}/reject`, { reason: 'Blurry image' })).body.error.code).toBe('INVALID_STATE');
+  });
+
+  it('reject needs a reason and a key; keeps the bill due', async () => {
+    const p = await uploaded();
+    expect((await call('post', `/worker/payments/${p.id}/reject`, {}, { as: worker })).status).toBe(400);
+    expect((await call('post', `/worker/payments/${p.id}/approve`, undefined, { as: worker, key: null })).body.error.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
+    const res = await call('post', `/worker/payments/${p.id}/reject`, { reason: 'Blurry image' }, { as: worker });
+    expect(res.body.data.payment).toMatchObject({ status: 'rejected', rejectReason: 'Blurry image' });
+    expect(res.body.data.bill.status).toBe('due');
+    expect(await balance()).toBe(-4590800);
+    expect((await call('post', `/worker/payments/${p.id}/approve`, undefined, { as: worker })).body.error.code).toBe('INVALID_STATE');
+  });
+});
+
+describe('customer wallet for staff (admin, worker)', () => {
+  it('shows any customer ledger and balance read-only, with a CSV; unknown customer is 404', async () => {
+    for (const as of [admin, worker]) {
+      const role = as === admin ? 'admin' : 'worker';
+      const res = await call('get', `/${role}/customers/${customer.id}/wallet`, undefined, { as, key: null });
+      expect(res.body).toMatchObject({ total: 1, walletBalancePaise: -4590800, walletBalance: '-₹45,908.00' });
+      expect(res.body.data[0]).toMatchObject({ type: 'bill_paid', amountPaise: -4590800, card: { last4: '4821' } });
+
+      const csv = await call('get', `/${role}/customers/${customer.id}/wallet/export?period=month`, undefined, { as, key: null });
+      expect(csv.status).toBe(200);
+      expect(csv.headers['content-type']).toMatch(/text\/csv/);
+      const lines = csv.text.replace(/^\uFEFF/, '').trim().split('\r\n');
+      expect(lines[0]).toBe('Date,Type,Card,Bill (Rs),Payment (Rs),Balance after (Rs)');
+      expect(lines[1]).toMatch(/,Card bill paid,HDFC Millennia 4821,45908.00,,-45908.00$/);
+
+      expect((await call('get', `/${role}/customers/00000000-0000-4000-8000-000000000999/wallet`, undefined, { as, key: null })).status).toBe(404);
+      expect((await call('get', `/${role}/customers/${customer.id}/wallet/export?period=year`, undefined, { as, key: null })).status).toBe(400);
+    }
+    expect((await call('get', `/worker/customers/${customer.id}/wallet`, undefined, { as: customer, key: null })).status).toBe(403);
+  });
+});
+
 describe('part payments (PART_PAYMENTS_ENABLED=true)', () => {
   it('accepts up to what is still owed and marks the bill paid only when nothing is left', async () => {
     payments.settings.partPayments = true;

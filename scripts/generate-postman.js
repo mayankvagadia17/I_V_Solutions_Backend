@@ -131,6 +131,8 @@ const flow = {
     }),
     r('admin', 'Payments to review', 'GET', '/admin/payments?status=under_review&sort=createdAt&page=1&pageSize=20', 'Customer payments by status (under_review by default), oldest first, with account, bill and a private screenshot link.'),
     r('admin', 'Payment screenshot', 'GET', '/admin/payments/{{paymentId}}/screenshot', 'The payment screenshot itself. Private: admins only, never cached.', { test: 'image' }),
+    r('worker', 'Payments to review (worker)', 'GET', '/worker/payments?status=under_review&sort=createdAt&page=1&pageSize=20', 'Workers review customer payments like an admin: same list, screenshot at /worker/payments/:id/screenshot, POST /worker/payments/:id/approve and /reject {reason}. First reviewer wins; a later one gets 409 INVALID_STATE.'),
+    r('worker', 'Payment screenshot (worker)', 'GET', '/worker/payments/{{paymentId}}/screenshot', 'The payment screenshot for a worker. Private, never cached.', { test: 'image' }),
     r('admin', 'Reject payment', 'POST', '/admin/payments/{{paymentId}}/reject', 'Reject payment with a reason. Final: the bill stays due / overdue and the customer uploads a new payment.', { body: { reason: 'Reference ID not found in the bank statement' } }),
     r('customer', 'Upload payment (again)', 'POST', '/customer/bills/{{billId}}/payments', 'After a rejection the customer uploads a new payment with a new reference ID.', {
       form: [file('screenshot'), text('referenceId', 'UPI{{$timestamp}}{{$randomInt}}'), text('amount', '{{payAmount}}'), text('accountId', '{{accountId}}')],
@@ -142,6 +144,8 @@ const flow = {
     r('customer', 'Wallet', 'GET', '/customer/wallet?page=1&pageSize=20', 'Balance owed and the ledger, newest first: + bill paid for you, − payment received.', {
       checks: ["pm.test('two ledger lines for this bill', () => pm.expect(b.data.filter((e) => e.billId === pm.collectionVariables.get('billId'))).to.have.length(2));"],
     }),
+    r('admin', 'Customer wallet (admin)', 'GET', '/admin/customers/{{customerId}}/wallet?page=1&pageSize=20', 'Any customer\u2019s balance and ledger, newest first. CSV: /admin/customers/:id/wallet/export?period=today|week|month|all.'),
+    r('worker', 'Customer wallet (worker)', 'GET', '/worker/customers/{{customerId}}/wallet?page=1&pageSize=20', 'Read-only: the same ledger and balance for a worker. CSV: /worker/customers/:id/wallet/export?period=...'),
   ],
   '7 · Alerts and reads': [
     r('admin', 'List bills', 'GET', '/admin/bills?status=paid&sort=-createdAt&page=1&pageSize=20', 'Filters: status, customerId, workerId, cardId, month (YYYY-MM of bank due date), unassigned=true, search (customer name part, mobile start or card last 4). sort: createdAt, bankDueDate, repayDueDate, total.'),

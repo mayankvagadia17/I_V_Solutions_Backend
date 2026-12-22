@@ -27,7 +27,7 @@ describe('GET /worker/customers', () => {
 
     const res = await call('get', '/worker/customers', undefined, { key: null });
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual([{ id: customer.id, name: 'Ramesh Patel', mobile: customer.mobile, cards: [expect.objectContaining({ id: card.id, status: 'active' })] }]);
+    expect(res.body.data).toEqual([{ id: customer.id, name: 'Ramesh Patel', mobile: customer.mobile, walletBalancePaise: 0, walletBalance: '₹0.00', cards: [expect.objectContaining({ id: card.id, status: 'active' })] }]);
     expect((await call('get', '/worker/customers?search=rame', undefined, { key: null })).body.data).toHaveLength(1);
     expect((await call('get', '/worker/customers?search=zzz', undefined, { key: null })).body.data).toHaveLength(0);
   });

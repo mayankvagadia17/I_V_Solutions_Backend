@@ -1,7 +1,5 @@
 const Joi = require('joi');
-const { uuid, idParam, billAmount, listQuery, referenceId, pastMoment, dateRange, alertsQuery, noBody, search, date, newCard } = require('./common');
-
-const period = Joi.object({ period: Joi.string().valid('today', 'week', 'month', 'all').default('all') });
+const { uuid, idParam, billAmount, listQuery, referenceId, pastMoment, dateRange, alertsQuery, noBody, search, date, newCard, reason, exportPeriod: period, walletQuery } = require('./common');
 
 module.exports = {
   idParam,
@@ -9,6 +7,11 @@ module.exports = {
   alerts: alertsQuery,
   exportHistory: period,
   exportTransactions: period,
+  wallet: walletQuery,
+  exportWallet: period,
+  // Customer repayments to review (same as the admin's).
+  listPayments: listQuery(['createdAt'], { status: Joi.string().valid('under_review', 'verified', 'rejected').default('under_review') }, 'createdAt'),
+  rejectPayment: Joi.object({ reason: reason.required() }),
   // Active customers to add a bill for, by name or mobile.
   listCustomers: listQuery(['name'], { search }, 'name'),
   // A bill on the customer's behalf: a saved card (cardId) or one typed in (card), not both.

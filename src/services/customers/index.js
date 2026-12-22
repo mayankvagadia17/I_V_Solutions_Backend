@@ -141,12 +141,12 @@ async function deactivateOwnCard(customerId, cardId, ctx) {
   });
 }
 
-// Worker: active customers to add a bill for, with their active cards. Name and mobile only.
+// Worker: active customers (to add a bill for, and their wallet), with their active cards. Name and mobile only.
 async function listForWorker(query) {
   const { rows, count } = await User.findAndCountAll({
     where: { role: ROLES.CUSTOMER, status: ACCOUNT_STATUS.ACTIVE, ...userSearch(query.search) },
     attributes: ['id', 'name', 'mobile'],
-    include: [{ model: Customer, as: 'customer', required: true, attributes: ['userId'], include: [{ model: Card, as: 'cards', required: false, where: { status: ACCOUNT_STATUS.ACTIVE } }] }],
+    include: [{ model: Customer, as: 'customer', required: true, attributes: ['userId', 'walletBalancePaise'], include: [{ model: Card, as: 'cards', required: false, where: { status: ACCOUNT_STATUS.ACTIVE } }] }],
     order: [...order(query.sort), ['id', 'ASC']],
     distinct: true,
     ...pageOptions(query),
@@ -155,6 +155,7 @@ async function listForWorker(query) {
     id: u.id,
     name: u.name,
     mobile: u.mobile,
+    ...serialize.money('walletBalance', u.customer.walletBalancePaise), // − owes, + credit
     cards: u.customer.cards.map(serialize.card),
   }));
 }
