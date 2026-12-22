@@ -1,5 +1,11 @@
 const path = require('path');
 
+// Migrations run on the direct connection when there is one (Neon: DATABASE_URL_UNPOOLED); the app uses the pooled one.
+require('dotenv').config({ path: path.resolve(__dirname, '.env'), quiet: true });
+// Only when DATABASE_URL is that same Neon pooled host, so a URL set for tests or Docker is never replaced.
+const { DATABASE_URL: url, DATABASE_URL_UNPOOLED: direct } = process.env;
+if (url && direct && new URL(url).hostname === new URL(direct).hostname.replace(/^([^.]+)/, '$1-pooler')) process.env.DATABASE_URL = direct;
+
 module.exports = {
   config: path.resolve('src/config/database.js'),
   'models-path': path.resolve('src/models'),

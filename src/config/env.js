@@ -11,7 +11,13 @@ const schema = Joi.object({
   JWT_EXPIRES_IN: Joi.string().default('7d'),
   FIREBASE_SERVICE_ACCOUNT_PATH: Joi.string().allow('').default(''),
   UPLOAD_DIR: Joi.string().default('uploads'),
-  STORAGE_DRIVER: Joi.string().valid('local').default('local'), // TODO: add 's3'
+  STORAGE_DRIVER: Joi.string().valid('local', 's3').default('local'),
+  // s3: the Neon bucket (neon.ts) plus the AWS_* variables neon env pull writes.
+  STORAGE_BUCKET: Joi.string().default('uploads'),
+  AWS_ENDPOINT_URL_S3: Joi.string().uri().when('STORAGE_DRIVER', { is: 's3', then: Joi.required() }),
+  AWS_ACCESS_KEY_ID: Joi.string().when('STORAGE_DRIVER', { is: 's3', then: Joi.required() }),
+  AWS_SECRET_ACCESS_KEY: Joi.string().when('STORAGE_DRIVER', { is: 's3', then: Joi.required() }),
+  AWS_REGION: Joi.string().when('STORAGE_DRIVER', { is: 's3', then: Joi.required() }),
   // Comma-separated browser origins allowed by CORS. Mobile apps send no Origin and are always allowed.
   CORS_ORIGINS: Joi.string().allow('').default(''),
   // Number of proxies in front of the app (0 = none). Needed for correct client IPs in rate limits.

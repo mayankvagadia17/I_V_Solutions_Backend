@@ -35,3 +35,4 @@ package-lock.json
 
 # Database backups from npm run docker:backup
 backups/
+.neon
