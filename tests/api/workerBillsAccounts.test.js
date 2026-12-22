@@ -38,22 +38,36 @@ describe('GET /worker/customers', () => {
 });
 
 describe('POST /worker/bills', () => {
-  it('adds a bill on a saved card for the customer: no approval, auto-assigned, admins and customer told', async () => {
+  it('adds a bill on a saved card that waits for the customer: approve assigns it; admins told, customer asked', async () => {
     const card = await fx.card(customer.id); // 1.5%
     await db.Bill.create({ customerId: customer.id, cardId: card.id, createdBy: admin.id, workerId: worker.id, taskStatus: 'to_pay', status: 'with_worker', amountPaise: 100, chargeRateBps: 150, chargePaise: 2, totalPaise: 102, bankDueDate: '2026-12-20', repayDueDate: '2026-12-20' });
 
     const res = await call('post', '/worker/bills', { customerId: customer.id, cardId: card.id, amount: 10000, bankDueDate: '2026-12-28' });
     expect(res.status).toBe(201);
-    // the adding worker already has an open task, so the bill goes to the other one
-    expect(res.body.data).toMatchObject({ status: 'with_worker', customerId: customer.id, workerId: other.id, totalPaise: 1016000 });
-    expect(await auditRows({ action: 'bill.created', entityId: res.body.data.id })).toEqual([expect.objectContaining({ actorType: 'worker', actorId: worker.id })]);
-    expect((await notes(admin.id)).map((n) => n.type)).toEqual(expect.arrayContaining(['bill.added_by_worker', 'bill.assigned']));
-    expect(await notes(customer.id)).toEqual([expect.objectContaining({ type: 'bill.added_for_you', data: { screen: 'customer.bill', billId: res.body.data.id } })]);
+    expect(res.body.data).toMatchObject({ status: 'waiting_for_approval', customerId: customer.id, workerId: null, totalPaise: 1016000 });
+    const id = res.body.data.id;
+    expect(await auditRows({ action: 'bill.created', entityId: id })).toEqual([expect.objectContaining({ actorType: 'worker', actorId: worker.id })]);
+    expect((await notes(admin.id)).map((n) => n.type)).toEqual(['bill.added_by_worker']);
+    expect(await notes(customer.id)).toEqual([expect.objectContaining({ type: 'bill.waiting_approval', data: { screen: 'customer.bill', billId: id } })]);
+
+    // the customer approves: the adding worker already has an open task, so it goes to the other one
+    const approved = await call('post', `/customer/bills/${id}/approve`, undefined, { as: customer });
+    expect(approved.status).toBe(200);
+    expect(approved.body.data).toMatchObject({ status: 'with_worker', workerId: other.id });
+  });
+
+  it('a declined worker bill tells the admins and is never assigned', async () => {
+    const card = await fx.card(customer.id);
+    const { id } = (await call('post', '/worker/bills', { customerId: customer.id, cardId: card.id, amount: 500, bankDueDate: '2026-12-28' })).body.data;
+    const declined = await call('post', `/customer/bills/${id}/decline`, { reason: 'Not my bill amount' }, { as: customer });
+    expect(declined.body.data).toMatchObject({ status: 'declined', workerId: null });
+    expect((await notes(admin.id)).map((n) => n.type).sort()).toEqual(['bill.added_by_worker', 'bill.declined']);
   });
 
   it('adds a bill with a new card typed in: card created at 1.5% for the customer', async () => {
     const res = await call('post', '/worker/bills', { customerId: customer.id, card: { name: 'Axis Ace', last4: '5566', ...holder }, amount: 10000, bankDueDate: '2026-12-28' });
     expect(res.status).toBe(201);
+    expect(res.body.data.status).toBe('waiting_for_approval');
     const card = await db.Card.findByPk(res.body.data.cardId);
     expect(card).toMatchObject({ customerId: customer.id, chargeRateBps: 150, ...holder });
     expect((await notes(admin.id)).map((n) => n.type)).toEqual(expect.arrayContaining(['card.added_by_worker', 'bill.added_by_worker']));

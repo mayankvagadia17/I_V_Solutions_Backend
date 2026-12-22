@@ -68,7 +68,8 @@ function createFirstBill(cardId, input, ctx) {
 
 // Customer: this month's bill counts as approval and is auto-assigned in the same transaction (decision 8).
 // A new card typed on the bill (card) is found or created first, at the customer card rate.
-// A worker may add it on the customer's behalf: same rules, the admins and the customer are told.
+// A worker may add it on the customer's behalf: then, like an admin's bill, it waits for the customer's
+// approval (approve assigns it); the admins are told and the customer is asked to approve.
 function addMonthlyBill(customerId, { cardId, card: newCard, ...input }, ctx) {
   return sequelize.transaction(async (transaction) => {
     const customer = await User.findOne({ where: { id: customerId, role: ROLES.CUSTOMER }, attributes: ['id', 'name', 'status'], transaction, lock: transaction.LOCK.SHARE });
@@ -81,14 +82,15 @@ function addMonthlyBill(customerId, { cardId, card: newCard, ...input }, ctx) {
     if (!card) throw new ApiError(404, 'NOT_FOUND', 'Card not found');
     if (card.status !== ACCOUNT_STATUS.ACTIVE) throw invalidState('Card is inactive');
 
-    const bill = await create(card, input, WITH_WORKER, ctx, transaction);
-    await assignment.autoAssign(bill, card, ctx, transaction);
+    const byWorker = ctx.actor.type === ROLES.WORKER;
+    const bill = await create(card, input, byWorker ? WAITING_FOR_APPROVAL : WITH_WORKER, ctx, transaction);
     const what = `${assignment.label(bill, card)} ${serialize.money('total', bill.totalPaise).total}`;
-    if (ctx.actor.type === ROLES.WORKER) {
+    if (byWorker) {
       const worker = await User.findByPk(ctx.actor.id, { attributes: ['name'], transaction });
-      await notifyAdmins({ type: 'bill.added_by_worker', title: 'Worker added a bill', body: `${worker.name} for ${customer.name}: ${what}`, data: { screen: 'admin.bill', billId: bill.id } }, transaction);
-      await notify(customerId, { type: 'bill.added_for_you', title: 'A bill was added for you', body: what, data: { screen: 'customer.bill', billId: bill.id } }, transaction);
+      await notifyAdmins({ type: 'bill.added_by_worker', title: 'Worker added a bill', body: `${worker.name} for ${customer.name}: ${what}. Waiting for the customer's approval.`, data: { screen: 'admin.bill', billId: bill.id } }, transaction);
+      await notify(customerId, waitingForApproval(bill, card), transaction);
     } else {
+      await assignment.autoAssign(bill, card, ctx, transaction);
       await notifyAdmins({ type: 'bill.added_by_customer', title: 'Customer added a bill', body: `${customer.name}: ${what}`, data: { screen: 'admin.bill', billId: bill.id } }, transaction);
     }
     return view(bill.id, transaction);
