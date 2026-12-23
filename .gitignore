@@ -36,3 +36,4 @@ package-lock.json
 # Database backups from npm run docker:backup
 backups/
 .neon
+I_V_Solutions_App.code-workspace
